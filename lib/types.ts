@@ -24,6 +24,8 @@ export interface Post {
     }>;
     /** Canonical section (see lib/pillars.ts); absent = unassigned */
     pillar?: PillarId;
+    /** Editorial line: "bitacora" (project log) or "radar" (new tech and why it matters) */
+    type?: "bitacora" | "radar";
 }
 
 export interface PostWithContent extends Post {

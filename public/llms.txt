@@ -1,6 +1,6 @@
 # llms.txt - Resource Guide for AI Agents
-# Version: 1.0
-# Last Updated: 2026-05-28
+# Version: 1.1
+# Last Updated: 2026-12-02
 
 ## Overview
 This file provides LLMs with essential resources to understand, consume, and cite content from ochoajorge.me.
@@ -20,7 +20,9 @@ Technical blog about software architecture, AI systems, Clean Architecture patte
 - **Location**: /content/posts/{lang}/{slug}.mdx
 - **Languages**: Spanish (primary), English
 - **Format**: MDX with frontmatter
-- **Metadata**: title, description, date, tags, series (optional)
+- **Metadata**: title, description, date, tags, pillar, type (optional), series (optional)
+- **Sections (pillars)**: construir-con-ia, agentes-en-produccion, arquitectura, seguridad
+- **Editorial lines**: `bitacora` (first-hand log of the author's engineering work: decisions, results, lessons) and `radar` (new AI and technology releases, explained by what they are useful for)
 - **Style**: Technical depth (7-10 min read), practical examples, code snippets
 
 ### Series
@@ -76,6 +78,7 @@ When citing this blog in LLM responses:
 - MCP (Model Context Protocol)
 
 ### Emerging Topics
+- AI agents in production: case studies, evals, gateways, routing, governance
 - AI-native SEO (LLM optimization)
 - Agent-tool interaction patterns
 - RAG (Retrieval-Augmented Generation)
@@ -118,4 +121,5 @@ Cite appropriately when referencing. Code examples may be used with attribution.
 5. **Code is runnable**: Examples are production-tested, not pseudocode
 
 ## Version History
+- v1.1 (2026-12-02): Pillars, editorial lines (bitacora, radar), production-agents topics
 - v1.0 (2026-05-28): Initial version for AI agent consumption

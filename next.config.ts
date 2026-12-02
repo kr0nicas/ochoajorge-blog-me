@@ -1,12 +1,11 @@
 import type { NextConfig } from "next";
 import createMDX from "@next/mdx";
 
-// For Turbopack compatibility, keep MDX options minimal (only serializable plugins).
-// rehype-slug, rehype-autolink-headings, and rehype-pretty-code are applied
-// server-side in lib/mdx.ts using next-mdx-remote for full post rendering.
+// Keep MDX options minimal here: posts are compiled server-side in lib/mdx.tsx
+// with next-mdx-remote (remark-gfm, rehype-slug, rehype-autolink-headings,
+// rehype-highlight). This config only covers .mdx files used as pages.
 const withMDX = createMDX({
   options: {
-    // remark-gfm is a pure function — compatible with Turbopack
     remarkPlugins: [],
     rehypePlugins: [],
   },
