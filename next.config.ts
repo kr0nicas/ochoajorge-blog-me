@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import createMDX from "@next/mdx";
+import postRedirects from "./config/post-redirects.json";
 
 // Keep MDX options minimal here: posts are compiled server-side in lib/mdx.tsx
 // with next-mdx-remote (remark-gfm, rehype-slug, rehype-autolink-headings,
@@ -15,6 +16,18 @@ const nextConfig: NextConfig = {
   // Support MDX files as pages
   pageExtensions: ["js", "jsx", "md", "mdx", "ts", "tsx"],
   output: "standalone",
+  // Renamed or merged posts keep their old URLs alive with a 308.
+  // Map: config/post-redirects.json ({ lang: { oldSlug: newSlug } }).
+  async redirects() {
+    return Object.entries(postRedirects as Record<string, Record<string, string>>).flatMap(
+      ([lang, map]) =>
+        Object.entries(map).map(([from, to]) => ({
+          source: `/${lang}/blog/${from}`,
+          destination: `/${lang}/blog/${to}`,
+          permanent: true,
+        }))
+    );
+  },
   typescript: {
     ignoreBuildErrors: false,
   },
