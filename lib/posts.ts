@@ -4,6 +4,8 @@ import matter from "gray-matter";
 import readingTime from "reading-time";
 import type { Post, PostWithContent } from "./types";
 import { isPillarId, type PillarId } from "./pillars";
+import { isEditorialLineId, type EditorialLineId } from "./editorial-lines";
+import { normalizeTags } from "./tags";
 
 const BASE_POSTS_DIR = path.join(process.cwd(), "content/posts");
 
@@ -31,12 +33,6 @@ export function isScheduled(date: unknown, now: Date = new Date()): boolean {
     return iso.slice(0, 10) > todayInPublishTimezone(now);
 }
 
-const POST_TYPES = ["bitacora", "radar"] as const;
-export type PostType = (typeof POST_TYPES)[number];
-
-function isPostType(value: unknown): value is PostType {
-    return typeof value === "string" && (POST_TYPES as readonly string[]).includes(value);
-}
 
 /**
  * Get all post slugs for a specific locale.
@@ -83,10 +79,10 @@ export function getPostBySlug(slug: string, locale: string = "es"): PostWithCont
         title: data.title ?? slug,
         description: data.description ?? "",
         date: data.date ?? new Date().toISOString().split("T")[0],
-        tags: Array.isArray(data.tags) ? data.tags : [],
+        tags: normalizeTags(data.tags),
         draft: data.draft ?? false,
         pillar: isPillarId(data.pillar) ? data.pillar : undefined,
-        type: isPostType(data.type) ? data.type : undefined,
+        type: isEditorialLineId(data.type) ? data.type : undefined,
         coverImage: data.coverImage,
         readingTime: Math.ceil(stats.minutes),
         content,
@@ -186,4 +182,11 @@ export function getAllSeries(locale: string = "es"): string[] {
  */
 export function getPostsByPillar(pillarId: PillarId, locale: string = "es"): Post[] {
     return getAllPosts(locale).filter((post) => post.pillar === pillarId);
+}
+
+/**
+ * Get posts of one editorial line (frontmatter `type`) for a locale.
+ */
+export function getPostsByType(type: EditorialLineId, locale: string = "es"): Post[] {
+    return getAllPosts(locale).filter((post) => post.type === type);
 }
