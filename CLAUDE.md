@@ -28,6 +28,7 @@ npm run build
 npm run lint
 npm run type-check
 npm run post:new -- "Post Title" [es|en]
+npm run post:new -- --type bitacora|radar "Post Title" [es|en]
 npm run seo:audit [es|en]
 ```
 
@@ -61,6 +62,7 @@ Optional and supported:
 
 ```yaml
 lang: "es"          # optional; folder is source of truth
+type: "bitacora"    # optional; bitacora | radar (editorial line)
 featured: false
 coverImage: "https://..."
 series:
@@ -97,7 +99,9 @@ For new entries, follow this sequence:
 2. Write MDX content in the correct locale folder.
 3. Keep `draft: true` until content is ready.
 4. Run `npm run seo:audit` and `npm run build`.
-5. Set `draft: false` only when publishing.
+5. Set `draft: false` only when publishing. A future `date` with `draft: false`
+   schedules the post: it stays hidden in production until that day
+   (America/El_Salvador) and the daily rebuild workflow releases it.
 6. Publish via `content/<slug>` branch + PR with base `develop` (see AGENTS.md).
    Never push the post to `main`.
 
