@@ -3,6 +3,7 @@ import { getAllPosts, getAllTags, getAllSeries, getPostsByTag } from "@/lib/post
 import { siteConfig } from "@/lib/utils";
 import { slugify } from "@/lib/utils";
 import { PILLARS } from "@/lib/pillars";
+import { EDITORIAL_LINES } from "@/lib/editorial-lines";
 
 const BASE_URL = siteConfig.url;
 const LOCALES = ["es", "en"] as const;
@@ -96,5 +97,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
         ];
     });
 
-    return [...staticRoutes, ...postRoutes, ...tagRoutes, ...seriesRoutes, ...pillarRoutes];
+    // ── Editorial lines (bitácora, radar) ─────────────────────────
+    const lineRoutes: MetadataRoute.Sitemap = LOCALES.flatMap((lang) =>
+        Object.values(EDITORIAL_LINES).map((line) => ({
+            url: `${BASE_URL}/${lang}/${line.route}`,
+            lastModified: now,
+            changeFrequency: "weekly" as const,
+            priority: 0.75,
+        }))
+    );
+
+    return [...staticRoutes, ...postRoutes, ...tagRoutes, ...seriesRoutes, ...pillarRoutes, ...lineRoutes];
 }

@@ -76,14 +76,14 @@ Para integrar agentes IA, extendemos este patrón:
 
 ### MCP como el Contrato entre Agentes y tu Stack
 
-[Model Context Protocol (MCP)](/es/blog/mcp-como-contrato-protocolo-agentes) es el componente que hace esto posible. MCP define un contrato estándar para que los agentes descubban e invoquen herramientas en tu sistema. Esto significa:
+[Model Context Protocol (MCP)](/es/blog/mcp-como-contrato-entre-agentes) es el componente que hace esto posible. MCP define un contrato estándar para que los agentes descubban e invoquen herramientas en tu sistema. Esto significa:
 
 - **Tu dominio core no sabe nada de agentes IA**: Solo expone puertos bien definidos a través de adaptadores MCP
 - **Los agentes no están acoplados a tu implementación**: Conocen las herramientas disponibles a través del contrato MCP, no los detalles de implementación
 - **Observabilidad end-to-end**: MCP facilita tracing desde el agente hasta la herramienta y de vuelta
 
 <Callout type="note">
-  Si no has leído sobre MCP, [MCP en Producción: Patrones de Integración Real](/es/blog/mcp-en-produccin-patrones-de-integracin-real) cubre cómo implementar MCP servers con middleware de retries, circuit breakers y telemetry.
+  Si no has leído sobre MCP, [MCP en Producción: Patrones de Integración Real](/es/blog/mcp-en-produccion-patrones-de-integracion-real) cubre cómo implementar MCP servers con middleware de retries, circuit breakers y telemetry.
 </Callout>
 
 ### Go como el Runtime Ideal para Agent Orchestrators
@@ -1013,7 +1013,7 @@ La próxima vez que alguien te pregunte cómo integrar agentes IA en producción
 
 **Lecturas relacionadas**:
 
-- [MCP en Producción: Patrones de Integración Real](/es/blog/mcp-en-produccin-patrones-de-integracin-real) — deep dive en MCP servers production-ready
+- [MCP en Producción: Patrones de Integración Real](/es/blog/mcp-en-produccion-patrones-de-integracion-real) — deep dive en MCP servers production-ready
 - [Go para Backend de Agentes: Por Qué y Cuándo](/es/blog/go-para-backend-de-agentes-por-que-y-cuando) — análisis de Go como runtime para orquestadores
 - [Agentes IA en Kubernetes: Deploy y Escalado](/es/blog/agentes-ia-en-kubernetes-deploy-y-escalado) — guía completa de deployment
 - [Orchestrator-Worker Multi-Agente en Producción](/es/blog/orchestrator-worker-multi-agente-produccion) — patrones de orquestación distribuida

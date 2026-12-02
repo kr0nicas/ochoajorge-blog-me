@@ -1,3 +1,4 @@
+import type { EditorialLineId } from "./editorial-lines";
 import type { PillarId } from "./pillars";
 
 export interface Post {
@@ -25,7 +26,7 @@ export interface Post {
     /** Canonical section (see lib/pillars.ts); absent = unassigned */
     pillar?: PillarId;
     /** Editorial line: "bitacora" (project log) or "radar" (new tech and why it matters) */
-    type?: "bitacora" | "radar";
+    type?: EditorialLineId;
 }
 
 export interface PostWithContent extends Post {

@@ -78,6 +78,7 @@ series:
 - `/{lang}/tags/{tag}`: filtered posts by tag
 - `/{lang}/series/{slug}`: series page
 - `/{lang}/feed.xml`: RSS feed
+- `/{lang}/bitacora`, `/{lang}/radar`: editorial lines, each with its own `feed.xml`
 
 ## File Map
 
@@ -90,6 +91,10 @@ series:
 | Blog listing | `app/[lang]/blog/page.tsx` |
 | Site metadata/config | `lib/utils.ts`, `app/[lang]/layout.tsx` |
 | Locale behavior | `middleware.js`, `lib/dictionary.ts` |
+| Editorial lines (bitácora, radar) | `lib/editorial-lines.ts`, `app/[lang]/{bitacora,radar}/` |
+| Tag synonyms | `lib/tags.ts` (add an alias instead of retagging old posts) |
+| Renamed or merged posts | `config/post-redirects.json` (308 from old slug) |
+| Social copy (LinkedIn, X) | `content/social/{lang}/` |
 
 ## Agent Workflow
 

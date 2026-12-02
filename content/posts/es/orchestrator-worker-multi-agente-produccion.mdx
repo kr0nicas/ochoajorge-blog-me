@@ -3,7 +3,7 @@ title: "Orchestrator-Worker: el Patrón Multi-Agente que Escala en Producción"
 description: "Del agente único al sistema multi-agente: implementa el patrón Orchestrator-Worker con ejemplos reales de arquitectura distribuida y código en producción."
 date: "2026-04-03"
 pillar: "agentes-en-produccion"
-tags: ["agentes-ia", "arquitectura", "patrones"]
+tags: ["agentes-ia", "arquitectura", "patrones", "produccion", "orchestrator-worker"]
 lang: "es"
 draft: false
 featured: false
@@ -13,6 +13,10 @@ resources:
     url: "https://www.anthropic.com/research/building-effective-agents"
   - label: "Multi-Agent Frameworks — LangGraph"
     url: "https://langchain-ai.github.io/langgraph/"
+  - label: "How Rippling went AI-native with Deep Agents and LangSmith"
+    url: "https://www.langchain.com/blog/how-rippling-went-ai-native-across-every-product-in-6-months-with-deep-agents-and-langsmith"
+  - label: "Why AI Agents Break in Production — Rippling"
+    url: "https://www.rippling.com/resources/stop-building-ai-for-perfect-conditions"
 ---
 
 La primera vez que un agente resolvió solo un problema que normalmente me llevaba dos horas, sentí que el trabajo de software estaba a punto de cambiar radicalmente. La segunda vez que un agente se quedó en un loop infinito intentando hacer demasiadas cosas a la vez, entendí por qué la arquitectura importa más que nunca.
@@ -225,6 +229,30 @@ El directorio `contracts/` es el más importante: define los tipos que mantienen
 
 <Callout type="danger" title="Anti-patrón: el orchestrator omnisciente">
   Si tu orchestrator tiene más de 5 tools disponibles directamente, probablemente estás mezclando roles. Un orchestrator que puede buscar en la web, escribir archivos, llamar APIs Y coordinar workers tiene demasiada responsabilidad — y su comportamiento se vuelve menos predecible a medida que los problemas se hacen más complejos.
+</Callout>
+
+## Caso real: Rippling a escala empresarial
+
+Rippling llevó este patrón a producción en sus productos de HR, nómina, IT y finanzas, con más de un millón de usuarios. Su recorrido muestra qué cambia cuando el patrón sale del diagrama.
+
+**Primero falló el ruteo rígido.** Empezaron con agentes por dominio y un router que clasificaba la consulta. "¿Cuántas personas se onboardaron la semana pasada?" y "¿Cuántas personas se contrataron la semana pasada?" piden lo mismo y caían en rutas distintas. El lenguaje no respeta las fronteras de dominio que dibujas.
+
+**El orchestrator decide en runtime.** Pasaron a un supervisor que razona sobre la consulta, decide qué sub-tareas lanzar y sintetiza los resultados. Los workers se agrupan en tres tipos:
+
+| Worker | Qué hace | Ejemplos |
+| --- | --- | --- |
+| Read | Consulta datos estructurados de todos los productos | Nómina, dispositivos, contrataciones |
+| RAG | Recupera contexto de fuentes no estructuradas | Centro de ayuda, handbooks, políticas |
+| Action | Ejecuta escrituras | Cargar bonos, normalizar puestos, prellenar altas |
+
+**Los workflows pasan a ser tools.** Los flujos deterministas no desaparecen: se exponen como herramientas que el orchestrator invoca cuando hacen falta, en lugar de caminos obligatorios. El modelo decide *qué* hacer; código determinista y aislado decide *cómo* formatear los datos (fechas, montos, CSV de clientes).
+
+**El contexto se recorta antes de razonar.** Una capa semántica identifica el dominio, carga solo las herramientas de ese dominio y re-rankea candidatos. Según Rippling, eso reduce el contexto entre 100 y 500 veces frente a darle todo al modelo.
+
+**La calidad se sostiene con evals en capas:** pruebas offline con mocks en cada commit, 300 a 400 consultas contra un sandbox completo después de cada merge, unos 10 escenarios críticos que bloquean cada despliegue, y corridas programadas contra datos de producción varias veces al día. Todo pasa por un almacén de trazas compartido para responder tres preguntas: ¿ruteó bien?, ¿eligió las herramientas correctas?, ¿dónde se rompió el razonamiento?
+
+<Callout type="tip" title="La lección transferible">
+  El patrón no se sostiene por el prompt del orchestrator, sino por tres cosas alrededor: workers con contratos claros, contexto acotado por dominio y evaluación continua con datos reales.
 </Callout>
 
 ## Lecciones del Mundo Real

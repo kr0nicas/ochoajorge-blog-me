@@ -23,6 +23,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -40,6 +42,14 @@ jobs:
 
       - name: SEO audit (frontmatter)
         run: npm run seo:audit
+
+      # List lives in the BANNED_TERMS secret (never in this public repo).
+      # Without the secret the step passes with a notice.
+      - name: Editorial check (banned terms)
+        if: github.event_name == 'pull_request'
+        env:
+          BANNED_TERMS: ${{ secrets.BANNED_TERMS }}
+        run: node scripts/check-banned-terms.mjs "origin/${{ github.base_ref }}"
 
       - name: Build
         run: npm run build
