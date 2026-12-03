@@ -2,8 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Search as SearchIcon, X, Loader2, ArrowRight } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
-import Fuse from "fuse.js";
+import type Fuse from "fuse.js";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { cn, formatDate } from "@/lib/utils";
@@ -43,7 +42,9 @@ export function Search({ dict }: SearchProps) {
         try {
             const res = await fetch(`/api/posts/search?lang=${lang}`);
             const data = await res.json();
-            fuseRef.current = new Fuse(data, {
+            // Loaded on first open: keeps fuse.js out of every page's initial bundle.
+            const { default: FuseCtor } = await import("fuse.js");
+            fuseRef.current = new FuseCtor(data, {
                 keys: ["title", "description", "tags", "series"],
                 threshold: 0.3,
             });
@@ -124,23 +125,11 @@ export function Search({ dict }: SearchProps) {
                 </kbd>
             </button>
 
-            <AnimatePresence>
-                {isOpen && (
+            {isOpen && (
                     <div className="fixed inset-0 z-[100] flex items-start justify-center pt-[15vh]">
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            onClick={() => setIsOpen(false)}
-                            className="fixed inset-0 bg-black/60 backdrop-blur-sm"
-                        />
+                        <div onClick={() => setIsOpen(false)} className="anim-fade-in fixed inset-0 bg-black/60 backdrop-blur-sm" />
 
-                        <motion.div
-                            initial={{ scale: 0.95, opacity: 0, y: -20 }}
-                            animate={{ scale: 1, opacity: 1, y: 0 }}
-                            exit={{ scale: 0.95, opacity: 0, y: -20 }}
-                            className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[var(--shadow-lg)]"
-                        >
+                        <div className="anim-pop-in relative w-full max-w-xl overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[var(--shadow-lg)]">
                             <div className="flex items-center gap-3 border-b border-[var(--border)] px-4 py-4">
                                 {isLoading ? (
                                     <Loader2 className="h-5 w-5 animate-spin text-[var(--brand-light)]" />
@@ -234,10 +223,9 @@ export function Search({ dict }: SearchProps) {
                                     </span>
                                 </div>
                             </div>
-                        </motion.div>
+                        </div>
                     </div>
                 )}
-            </AnimatePresence>
         </>
     );
 }

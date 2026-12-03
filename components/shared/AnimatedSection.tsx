@@ -1,45 +1,25 @@
-"use client";
-
-import { motion } from "framer-motion";
+import type { CSSProperties } from "react";
+import { cn } from "@/lib/utils";
 
 interface AnimatedSectionProps {
     children: React.ReactNode;
     className?: string;
-    /** Delay before the animation starts (seconds) */
+    /** Delay before the animation starts (seconds); used where scroll-driven animations are unsupported */
     delay?: number;
-    /** Direction to slide in from */
+    /** "none" disables the animation */
     direction?: "up" | "left" | "right" | "none";
 }
 
 /**
- * AnimatedSection — wraps any block in a scroll-triggered fade+slide-in
- * animation using Framer Motion's `whileInView` API.
+ * AnimatedSection — fade + slide-in on scroll, done in CSS (`.reveal` in
+ * globals.css). Server component: ships no JavaScript and respects
+ * prefers-reduced-motion.
  */
-export function AnimatedSection({
-    children,
-    className,
-    delay = 0,
-    direction = "up",
-}: AnimatedSectionProps) {
-    const initial = {
-        opacity: 0,
-        y: direction === "up" ? 32 : 0,
-        x: direction === "left" ? -32 : direction === "right" ? 32 : 0,
-    };
-
+export function AnimatedSection({ children, className, delay = 0, direction = "up" }: AnimatedSectionProps) {
+    const style = delay ? ({ "--reveal-delay": `${delay}s` } as CSSProperties) : undefined;
     return (
-        <motion.div
-            className={className}
-            initial={initial}
-            whileInView={{ opacity: 1, y: 0, x: 0 }}
-            viewport={{ once: true, margin: "-80px" }}
-            transition={{
-                duration: 0.65,
-                delay,
-                ease: "easeOut",
-            }}
-        >
+        <div className={cn(direction !== "none" && "reveal", className)} style={style}>
             {children}
-        </motion.div>
+        </div>
     );
 }

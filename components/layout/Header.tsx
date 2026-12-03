@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import { Menu, X, Code2 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { Search } from "@/components/blog/Search";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
@@ -75,10 +74,9 @@ export function Header({ lang }: HeaderProps) {
                                         )}
                                     >
                                         {isActive && (
-                                            <motion.span
-                                                layoutId="nav-active"
+                                            <span
+                                                aria-hidden="true"
                                                 className="absolute inset-0 rounded-lg bg-[rgba(var(--brand-rgb),0.15)]"
-                                                transition={{ type: "spring", bounce: 0.2, duration: 0.4 }}
                                             />
                                         )}
                                         <span className="relative">{label}</span>
@@ -146,44 +144,26 @@ export function Header({ lang }: HeaderProps) {
                             className="flex items-center justify-center rounded-lg p-2 text-[var(--text-secondary)] transition-colors hover:bg-[var(--border)] hover:text-[var(--text-primary)]"
                             aria-label={mobileOpen ? "Close menu" : "Open menu"}
                         >
-                            <AnimatePresence mode="wait" initial={false}>
-                                <motion.span
-                                    key={mobileOpen ? "close" : "open"}
-                                    initial={{ rotate: -90, opacity: 0 }}
-                                    animate={{ rotate: 0, opacity: 1 }}
-                                    exit={{ rotate: 90, opacity: 0 }}
-                                    transition={{ duration: 0.15 }}
-                                >
+                            <span key={mobileOpen ? "close" : "open"} className="anim-spin-in block">
                                     {mobileOpen ? (
                                         <X className="h-5 w-5" />
                                     ) : (
                                         <Menu className="h-5 w-5" />
                                     )}
-                                </motion.span>
-                            </AnimatePresence>
+                                </span>
                         </button>
                     </div>
                 </div>
             </div>
 
             {/* Mobile Nav Menu */}
-            <AnimatePresence>
-                {mobileOpen && (
-                    <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: "auto", opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                        className="overflow-hidden border-t border-[var(--border)] bg-[var(--bg-surface)]/95 backdrop-blur-xl md:hidden"
+            {mobileOpen && (
+                    <div
+                        className="anim-fade-in overflow-hidden border-t border-[var(--border)] bg-[var(--bg-surface)]/95 backdrop-blur-xl md:hidden"
                     >
                         <nav className="mx-auto max-w-5xl space-y-1 px-4 py-3">
-                            {navLinks.map(({ href, label }, i) => (
-                                <motion.div
-                                    key={href}
-                                    initial={{ x: -12, opacity: 0 }}
-                                    animate={{ x: 0, opacity: 1 }}
-                                    transition={{ delay: i * 0.05, duration: 0.2 }}
-                                >
+                            {navLinks.map(({ href, label }) => (
+                                <div key={href}>
                                     <Link
                                         href={href}
                                         onClick={() => setMobileOpen(false)}
@@ -196,12 +176,11 @@ export function Header({ lang }: HeaderProps) {
                                     >
                                         {label}
                                     </Link>
-                                </motion.div>
+                                </div>
                             ))}
                         </nav>
-                    </motion.div>
+                    </div>
                 )}
-            </AnimatePresence>
         </header>
     );
 }
