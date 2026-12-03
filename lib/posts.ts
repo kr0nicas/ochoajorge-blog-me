@@ -4,8 +4,35 @@ import matter from "gray-matter";
 import readingTime from "reading-time";
 import type { Post, PostWithContent } from "./types";
 import { isPillarId, type PillarId } from "./pillars";
+import { isEditorialLineId, type EditorialLineId } from "./editorial-lines";
+import { normalizeTags } from "./tags";
 
 const BASE_POSTS_DIR = path.join(process.cwd(), "content/posts");
+
+/** Editorial timezone: a post dated "YYYY-MM-DD" goes live at 00:00 in this zone. */
+const PUBLISH_TIMEZONE = "America/El_Salvador";
+
+/** Today's date in the editorial timezone, as "YYYY-MM-DD". */
+export function todayInPublishTimezone(now: Date = new Date()): string {
+    return new Intl.DateTimeFormat("en-CA", {
+        timeZone: PUBLISH_TIMEZONE,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+    }).format(now);
+}
+
+/**
+ * A post with `draft: false` and a future `date` is scheduled: it stays hidden
+ * in production until that date arrives (a daily rebuild releases it).
+ */
+export function isScheduled(date: unknown, now: Date = new Date()): boolean {
+    // Unquoted YAML dates arrive as Date objects; quoted ones as strings.
+    const iso = date instanceof Date ? date.toISOString() : date;
+    if (typeof iso !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return false;
+    return iso.slice(0, 10) > todayInPublishTimezone(now);
+}
+
 
 /**
  * Get all post slugs for a specific locale.
@@ -43,7 +70,7 @@ export function getPostBySlug(slug: string, locale: string = "es"): PostWithCont
     const raw = fs.readFileSync(filePath, "utf-8");
     const { data, content } = matter(raw);
 
-    if (data.draft && process.env.NODE_ENV === "production") return null;
+    if (process.env.NODE_ENV === "production" && (data.draft || isScheduled(data.date))) return null;
 
     const stats = readingTime(content);
 
@@ -52,9 +79,10 @@ export function getPostBySlug(slug: string, locale: string = "es"): PostWithCont
         title: data.title ?? slug,
         description: data.description ?? "",
         date: data.date ?? new Date().toISOString().split("T")[0],
-        tags: Array.isArray(data.tags) ? data.tags : [],
+        tags: normalizeTags(data.tags),
         draft: data.draft ?? false,
         pillar: isPillarId(data.pillar) ? data.pillar : undefined,
+        type: isEditorialLineId(data.type) ? data.type : undefined,
         coverImage: data.coverImage,
         readingTime: Math.ceil(stats.minutes),
         content,
@@ -154,4 +182,11 @@ export function getAllSeries(locale: string = "es"): string[] {
  */
 export function getPostsByPillar(pillarId: PillarId, locale: string = "es"): Post[] {
     return getAllPosts(locale).filter((post) => post.pillar === pillarId);
+}
+
+/**
+ * Get posts of one editorial line (frontmatter `type`) for a locale.
+ */
+export function getPostsByType(type: EditorialLineId, locale: string = "es"): Post[] {
+    return getAllPosts(locale).filter((post) => post.type === type);
 }

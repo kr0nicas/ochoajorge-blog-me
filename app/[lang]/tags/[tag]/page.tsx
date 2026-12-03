@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { normalizeTag } from "@/lib/tags";
 import { getPostsByTag, getAllTags, getAllPosts } from "@/lib/posts";
 import { PostCard } from "@/components/blog/PostCard";
 import { Tag } from "@/components/shared/Tag";
@@ -37,6 +38,11 @@ export async function generateMetadata({
 export default async function TagPage({ params }: TagPageProps) {
     const { tag, lang } = await params;
     const decoded = decodeURIComponent(tag);
+    // Old synonym URLs (e.g. /tags/evaluacion) land on the canonical tag.
+    const canonicalTag = normalizeTag(decoded);
+    if (canonicalTag && canonicalTag !== decoded.toLowerCase()) {
+        permanentRedirect(`/${lang}/tags/${encodeURIComponent(canonicalTag)}`);
+    }
     const posts = getPostsByTag(decoded, lang);
     const allTags = getAllTags(lang);
     const allPosts = getAllPosts(lang);

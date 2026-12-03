@@ -1,0 +1,57 @@
+name: CI
+
+# Valida cada PR hacia develop o main antes de fusionar: un MDX roto o un
+# frontmatter incompleto falla aquí, no en el build de Vercel.
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint, types, SEO and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run type-check
+
+      - name: SEO audit (frontmatter)
+        run: npm run seo:audit
+
+      # List lives in the BANNED_TERMS secret (never in this public repo).
+      # Without the secret the step passes with a notice.
+      - name: Editorial check (banned terms)
+        if: github.event_name == 'pull_request'
+        env:
+          BANNED_TERMS: ${{ secrets.BANNED_TERMS }}
+        run: node scripts/check-banned-terms.mjs "origin/${{ github.base_ref }}"
+
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"

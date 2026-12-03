@@ -1,0 +1,32 @@
+name: Daily rebuild
+
+# Publicación por fecha: un post con `draft: false` y `date` futura queda oculto
+# hasta ese día (ver lib/posts.ts → isScheduled). Este job dispara un rebuild de
+# producción cada mañana para liberar lo que toca ese día.
+#
+# Requiere el secreto VERCEL_DEPLOY_HOOK_URL (Vercel → Settings → Git →
+# Deploy Hooks, rama `main`). Sin el secreto el job termina sin hacer nada.
+
+on:
+  schedule:
+    # 00:10 en El Salvador (UTC-6)
+    - cron: '10 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Vercel deploy hook
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "VERCEL_DEPLOY_HOOK_URL not set; skipping."
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK" > /dev/null
+          echo "Rebuild triggered."

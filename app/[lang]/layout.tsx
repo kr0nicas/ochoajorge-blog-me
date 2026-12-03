@@ -175,9 +175,16 @@ export default async function RootLayout({
             dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
           />
 
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:px-4 focus:py-2 focus:outline focus:outline-2"
+            style={{ background: "var(--bg-elevated)", color: "inherit" }}
+          >
+            {lang === "es" ? "Saltar al contenido" : "Skip to content"}
+          </a>
           <div className="relative flex min-h-screen flex-col">
             <Header lang={lang} />
-            <main className="flex-1">{children}</main>
+            <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">{children}</main>
             <Footer lang={lang} />
           </div>
           <Analytics />

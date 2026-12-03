@@ -11,12 +11,6 @@ const postsNeedingImages = [
     category: 'DevOps'
   },
   {
-    file: 'agentes-ia-en-produccin-el-patrn-orchestrator-worker-de-rippling.mdx',
-    title: 'Agentes IA en Producción: El Patrón Orchestrator-Worker de Rippling',
-    tags: ['agentes-ia', 'produccion', 'orchestrator-worker', 'automatizacion'],
-    category: 'Arquitectura'
-  },
-  {
     file: 'arquitectura-hexagonal-agentes-ia-patrones-mcp.mdx',
     title: 'Arquitectura Hexagonal con Agentes IA: Patrones de Integración Prácticos',
     tags: ['arquitectura', 'hexagonal', 'agentes-ia', 'mcp', 'python'],
@@ -65,13 +59,13 @@ const postsNeedingImages = [
     category: 'Observabilidad'
   },
   {
-    file: 'los-4-hackers-ms-influyentes-su-legado-en-2026.mdx',
+    file: 'los-4-hackers-mas-influyentes-su-legado-en-2026.mdx',
     title: 'Los 4 Hackers Más Influyentes: Su Legado en 2026',
     tags: ['seguridad', 'historia', 'hackers', 'ciberseguridad'],
     category: 'Seguridad'
   },
   {
-    file: 'mcp-en-produccin-patrones-de-integracin-real.mdx',
+    file: 'mcp-en-produccion-patrones-de-integracion-real.mdx',
     title: 'MCP en Producción: Patrones de Integración Real',
     tags: ['agentes-ia', 'mcp', 'arquitectura', 'produccion', 'observabilidad'],
     category: 'Producción'
@@ -89,7 +83,7 @@ const postsNeedingImages = [
     category: 'Arquitectura'
   },
   {
-    file: 'yahoo-seller-agent-graph-technologies-para-decisin-autnoma-con-gobernanza.mdx',
+    file: 'yahoo-seller-agent-graph-technologies-para-decision-autonoma-con-gobernanza.mdx',
     title: 'Yahoo Seller Agent: Graph Technologies para Decisión Autónoma con Gobernanza',
     tags: ['agentes-ia', 'knowledge-graph', 'gobernanza', 'decision-autonoma', 'arquitectura'],
     category: 'IA'
