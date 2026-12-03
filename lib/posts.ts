@@ -110,7 +110,29 @@ export function getPostBySlug(slug: string, locale: string = "es"): PostWithCont
  * Get all posts for a locale, sorted by date with featured boost.
  * Featured posts get a 30-day boost in sorting, but very recent non-featured posts can outrank old featured posts.
  */
+/**
+ * In production the content folder never changes at runtime, so the parsed and
+ * sorted list is cached per locale. The key includes today's date in the
+ * editorial timezone so scheduled posts are released when their day starts.
+ * In development every call re-reads the files to pick up edits.
+ */
+const postsCache = new Map<string, Post[]>();
+
 export function getAllPosts(locale: string = "es"): Post[] {
+    if (process.env.NODE_ENV !== "production") return readAllPosts(locale);
+    const today = todayInPublishTimezone();
+    const key = `${locale}:${today}`;
+    const cached = postsCache.get(key);
+    if (cached) return cached;
+    const posts = readAllPosts(locale);
+    for (const stale of postsCache.keys()) {
+        if (!stale.endsWith(`:${today}`)) postsCache.delete(stale);
+    }
+    postsCache.set(key, posts);
+    return posts;
+}
+
+function readAllPosts(locale: string): Post[] {
     const FEATURED_BOOST_MS = 30 * 24 * 60 * 60 * 1000; // 30 days in milliseconds
 
     return getPostSlugs(locale)
