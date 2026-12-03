@@ -15,7 +15,7 @@ export function Tag({ name, linkable = true, className, count, lang = "es" }: Ta
         <span className={cn("tag", "gap-1.5", className)}>
             {name}
             {count !== undefined && (
-                <span className="rounded-full bg-[var(--brand)] bg-opacity-20 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[var(--brand-light)]">
+                <span className="rounded-full bg-[var(--brand)] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[var(--text-on-brand)]">
                     {count}
                 </span>
             )}

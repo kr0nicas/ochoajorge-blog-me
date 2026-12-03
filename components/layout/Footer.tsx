@@ -108,7 +108,7 @@ export function Footer({ lang }: FooterProps) {
                             href="https://nextjs.org"
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-[var(--brand-light)] hover:underline"
+                            className="text-[var(--brand-light)] underline underline-offset-2 hover:no-underline"
                         >
                             Next.js
                         </a>{" "}
@@ -117,7 +117,7 @@ export function Footer({ lang }: FooterProps) {
                             href="https://tailwindcss.com"
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-[var(--brand-light)] hover:underline"
+                            className="text-[var(--brand-light)] underline underline-offset-2 hover:no-underline"
                         >
                             Tailwind CSS
                         </a>

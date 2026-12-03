@@ -22,7 +22,7 @@ export function SeriesBanner({ series, currentSlug, lang }: SeriesBannerProps) {
                     <Layers className="h-5 w-5" />
                 </div>
                 <div className="flex-1 min-w-0">
-                    <span className="inline-block rounded-full bg-[var(--brand)]/20 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-[var(--brand-light)]">
+                    <span className="inline-block rounded-full bg-[var(--brand)]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-[var(--brand-light)]">
                         {isSpanish ? `Parte ${series.part} de ${totalParts}` : `Part ${series.part} of ${totalParts}`}
                     </span>
                     <Link href={`/${lang}/series/${slugify(series.name)}`} className="block group/title">
@@ -57,8 +57,8 @@ export function SeriesBanner({ series, currentSlug, lang }: SeriesBannerProps) {
                                         isCurrent
                                             ? "bg-[var(--brand-light)] text-[var(--brand)]"
                                             : isCompleted
-                                                ? "bg-[var(--brand)]/20 text-[var(--brand-light)]"
-                                                : "bg-[var(--border-strong)] text-[var(--text-muted)] group-hover:bg-[var(--brand)]/20 group-hover:text-[var(--brand-light)]"
+                                                ? "bg-[var(--brand)]/10 text-[var(--brand-light)]"
+                                                : "bg-[var(--border-strong)] text-[var(--text-muted)] group-hover:bg-[var(--brand)]/10 group-hover:text-[var(--brand-light)]"
                                     )}>
                                         {isCompleted ? <Check className="h-3 w-3" /> : post.series?.part}
                                     </div>
@@ -70,7 +70,7 @@ export function SeriesBanner({ series, currentSlug, lang }: SeriesBannerProps) {
                                     {!isCurrent ? (
                                         <ChevronRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1 opacity-20 group-hover:opacity-100" />
                                     ) : (
-                                        <span className="text-[10px] uppercase font-bold tracking-widest bg-[var(--brand)]/20 px-2 py-0.5 rounded text-[var(--brand-light)]">
+                                        <span className="text-[10px] uppercase font-bold tracking-widest bg-[var(--brand)]/10 px-2 py-0.5 rounded text-[var(--brand-light)]">
                                             {isSpanish ? "Actual" : "Current"}
                                         </span>
                                     )}
