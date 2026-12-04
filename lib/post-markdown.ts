@@ -3,13 +3,14 @@ import remarkParse from "remark-parse";
 import remarkMdx from "remark-mdx";
 import remarkGfm from "remark-gfm";
 import remarkStringify from "remark-stringify";
+import { DIAGRAMS, isDiagramId } from "./diagrams";
 
 /**
  * Converts a post's MDX body into plain Markdown that any reader (human or
  * LLM) can consume without our React components. Custom components become
  * their Markdown equivalent: Callout → blockquote, ComparisonTable → GFM
  * table, Steps/Step → bold title + body, CodeComparison → two code blocks,
- * FileTree → code block. Unknown components are unwrapped.
+ * FileTree → code block, Diagram → blockquote with its text description. Unknown components are unwrapped.
  *
  * Server-only: these packages are already in the tree through next-mdx-remote
  * and never reach the client bundle.
@@ -179,6 +180,22 @@ function transformJsx(node: MdNode, lang: "es" | "en"): MdNode[] {
             return [
                 ...(typeof title === "string" ? [paragraph(strong(title))] : []),
                 code(tree.replace(/\s*\[highlight\]/g, "")),
+            ];
+        }
+        case "Diagram": {
+            const id = String(getAttribute(node, "id") ?? "");
+            if (!isDiagramId(id)) return [];
+            const { title, description } = DIAGRAMS[id];
+            const caption = getAttribute(node, "caption");
+            const label = lang === "es" ? "Diagrama" : "Diagram";
+            return [
+                {
+                    type: "blockquote",
+                    children: [
+                        paragraph(strong(`${label}: ${title}.`), text(` ${description}`)),
+                        ...(typeof caption === "string" ? [paragraph(text(caption))] : []),
+                    ],
+                },
             ];
         }
         default:

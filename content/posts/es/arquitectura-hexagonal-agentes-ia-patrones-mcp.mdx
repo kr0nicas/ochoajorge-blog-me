@@ -54,24 +54,7 @@ La Arquitectura Hexagonal (Ports & Adapters) ofrece un marco conceptual perfecto
 
 ### El Patrón Hexagonal para Agentes IA
 
-```
-                    ┌─────────────────────────────────┐
-  FastAPI ──────────►│  Puerto (Entrada)               │
-  (REST Endpoint)   │  AgentOrchestratorPort          │
-                    │                                 │
-                    │   NÚCLEO DE APLICACIÓN          │
-                    │   (Python Puro)                 │
-                    │   - Use Cases                   │
-                    │   - Domain Entities             │
-                    │   - Domain Events              │
-                    │                                 │
-                    │   Puerto (Salida) ────────► pgvector
-                    │   VectorStorePort              │
-                    │                                 │
-                    │   Puerto (Salida) ────────► MCP Server
-                    │   MCPServerPort                 │
-                    └─────────────────────────────────┘
-```
+<Diagram id="hexagonal-agents-mcp" />
 
 <Callout type="tip">
   La regla de oro: tu núcleo de aplicación nunca debe saber nada sobre MCP, Anthropic, o pgvector. Esos son detalles de infraestructura que viven exclusivamente en los adaptadores.
