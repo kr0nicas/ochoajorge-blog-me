@@ -4,6 +4,7 @@ import type { Post } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 import { PILLARS } from "@/lib/pillars";
 import { ReactionButton } from "@/components/blog/ReactionButton";
+import { AskThisPost } from "@/components/blog/AskThisPost";
 
 interface PostHeaderProps {
     post: Post;
@@ -91,6 +92,7 @@ export function PostHeader({ post, lang }: PostHeaderProps) {
                             </li>
                         ))}
                     </ul>
+                    <AskThisPost slug={post.slug} title={post.title} lang={lang} />
                 </section>
             )}
 
