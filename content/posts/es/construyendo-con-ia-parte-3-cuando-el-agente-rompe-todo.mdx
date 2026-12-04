@@ -1,6 +1,10 @@
 ---
 title: "Cuando el agente rompe todo"
 description: "Postmortem real: un agente introdujo una dependencia circular que saturó producción. Cómo lo detecté, lo detuve y qué cambié para que no volviera a ocurrir."
+keyPoints:
+  - "Postmortem real: un agente metió una dependencia circular que saturó producción."
+  - "Lo detuvo validar los límites entre módulos antes de ejecutar y revisar la arquitectura, además de la funcionalidad."
+  - "Correlaciona alertas con los flujos del agente y guarda el postmortem en el repo, ligado al prompt."
 date: "2026-03-13"
 pillar: "construir-con-ia"
 tags: ["agentes-ia", "arquitectura"]

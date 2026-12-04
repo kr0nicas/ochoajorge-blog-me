@@ -1,6 +1,10 @@
 ---
 title: "Patrón Repository en Python con FastAPI: Guía Completa"
 description: "Implementa el patrón Repository en FastAPI con Clean Architecture y Hexagonal. Separa dominio de infraestructura, facilita testing y escala tu aplicación."
+keyPoints:
+  - "El repository aísla el acceso a datos y deja la lógica de negocio testeable sin base de datos."
+  - "Devuelve entidades de dominio, nunca modelos del ORM, y no metas reglas de negocio en él."
+  - "Úsalo en dominios complejos o con varias fuentes de datos; en un CRUD simple, FastAPI directo basta."
 date: "2026-06-25"
 pillar: "arquitectura"
 tags: ["python", "fastapi", "arquitectura", "arquitectura-limpia", "hexagonal"]

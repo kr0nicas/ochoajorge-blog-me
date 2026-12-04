@@ -80,17 +80,20 @@ function getAttribute(node: MdNode, name: string): unknown {
     if (!attr) return undefined;
     const value = attr.value;
     if (value === null || value === undefined) return true;
-    if (typeof value === "string") return value;
+    if (typeof value === "string") return parseJsonish(value);
     const evaluated = evaluateLiteral(value.data?.estree);
     // Some posts pass JSON as a string expression: headers={'["a","b"]'}
-    if (typeof evaluated === "string") {
-        try {
-            return JSON.parse(evaluated);
-        } catch {
-            return evaluated;
-        }
+    return typeof evaluated === "string" ? parseJsonish(evaluated) : evaluated;
+}
+
+/** Some posts pass arrays and objects as JSON strings: headers='["a","b"]'. */
+function parseJsonish(value: string): unknown {
+    if (!/^\s*[[{]/.test(value)) return value;
+    try {
+        return JSON.parse(value);
+    } catch {
+        return value;
     }
-    return evaluated;
 }
 
 /* ── Node builders ───────────────────────────────────────────────────── */
