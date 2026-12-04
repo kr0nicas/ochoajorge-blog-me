@@ -26,7 +26,8 @@ export function middleware(request) {
 export const config = {
     matcher: [
         // Locale-agnostic files must be excluded here, or the middleware prefixes
-        // them with /es and they 404. llms.txt was missing and did exactly that.
-        "/((?!api|_next|favicon.ico|feed.xml|icon.png|llms.txt|og.png|opengraph-image|robots.txt|sitemap.xml).*)",
+        // them with /es and they 404. llms.txt was missing and did exactly that, and so
+        // did the post covers under /og-images and /og.
+        "/((?!api|_next|favicon.ico|feed.xml|icon.png|llms.txt|og.png|og/|og-images/|opengraph-image|robots.txt|sitemap.xml).*)",
     ],
 };

@@ -67,16 +67,20 @@ export async function generateMetadata({
             authors: [siteConfig.author.name],
             tags: post.tags,
             url: metadataCanonical,
-            images: normalizedOgImage
-                ? [
-                      {
-                          url: normalizedOgImage,
-                          width: 1200,
-                          height: 630,
-                          alt: metadataTitle,
-                      },
-                  ]
-                : [],
+            // Omit `images` without an override: an explicit [] suppresses
+            // the file-convention opengraph-image and leaves posts without og:image.
+            ...(normalizedOgImage
+                ? {
+                      images: [
+                          {
+                              url: normalizedOgImage,
+                              width: 1200,
+                              height: 630,
+                              alt: metadataTitle,
+                          },
+                      ],
+                  }
+                : {}),
         },
         twitter: {
             card: "summary_large_image",
@@ -97,7 +101,8 @@ export default async function PostPage({ params }: PostPageProps) {
     const seriesSlug = post.series ? slugify(post.series.name) : undefined;
 
     // Normalize OG image for JSON-LD
-    const ogImage = post.coverImage ?? post.ogImage ?? siteConfig.ogImage;
+    const ogImage =
+        post.coverImage ?? post.ogImage ?? `${siteConfig.url}/${lang}/blog/${post.slug}/opengraph-image`;
     const normalizedOgImage =
         ogImage && !ogImage.startsWith("http")
             ? new URL(ogImage.startsWith("/") ? ogImage : `/${ogImage}`, siteConfig.url).toString()
