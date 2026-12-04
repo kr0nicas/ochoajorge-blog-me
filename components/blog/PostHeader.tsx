@@ -59,6 +59,41 @@ export function PostHeader({ post, lang }: PostHeaderProps) {
                 </p>
             )}
 
+            {/* Key points — the 10-second decision: what you take away and how long it takes */}
+            {post.keyPoints && post.keyPoints.length > 0 && (
+                <section
+                    aria-labelledby="key-points-title"
+                    className="mt-7 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-5"
+                >
+                    <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                        <h2
+                            id="key-points-title"
+                            className="font-mono text-sm font-semibold text-[var(--brand)]"
+                        >
+                            {isSpanish ? "// en 30 segundos" : "// in 30 seconds"}
+                        </h2>
+                        {post.readingTime && (
+                            <span className="font-mono text-xs text-[var(--text-muted)]">
+                                {isSpanish
+                                    ? `${post.readingTime} min de lectura completa`
+                                    : `${post.readingTime} min full read`}
+                            </span>
+                        )}
+                    </div>
+                    <ul className="space-y-2">
+                        {post.keyPoints.map((point) => (
+                            <li
+                                key={point}
+                                className="flex gap-3 text-[0.95rem] leading-relaxed text-[var(--text-secondary)]"
+                            >
+                                <span aria-hidden="true" className="mt-[0.6em] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brand)]" />
+                                <span>{point}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
+
             {/* Tags */}
             {(post.tags ?? []).length > 0 && (
                 <div className="mt-5 flex flex-wrap gap-2">
