@@ -25,7 +25,6 @@ export function personNode(): Node {
         url: `${siteConfig.url}/es/about`,
         image: siteConfig.ogImage,
         jobTitle: "Specialist Technology Architect",
-        worksFor: { "@type": "Organization", name: "Equifax LATAM", url: "https://www.equifax.com" },
         homeLocation: { "@type": "Place", name: "San Salvador, El Salvador" },
         sameAs: [
             siteConfig.author.linkedin,
