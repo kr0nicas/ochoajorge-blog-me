@@ -9,7 +9,13 @@ export interface Post {
     tags: string[];
     draft: boolean;
     coverImage?: string;
-    readingTime?: number; // minutes
+    readingTime?: number; // minutes, prose + code (see lib/post-markdown.ts)
+    /** Words of prose, without code or JSX */
+    wordCount?: number;
+    /** 3 key takeaways shown above the post (frontmatter `keyPoints`) */
+    keyPoints?: string[];
+    /** Last meaningful revision, "YYYY-MM-DD" (frontmatter `updated`) */
+    updated?: string;
     series?: {
         name: string;
         part: number;

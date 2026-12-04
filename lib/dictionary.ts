@@ -10,7 +10,7 @@ export const dictionaries = {
         },
         hero: {
             title: "Arquitecto de Plataforma & Entusiasta Tech",
-            subtitle: "Specialist Technology Architect en Equifax LATAM. Transformo stacks heredados en plataformas cloud-first con Go y Kubernetes. Escribo sobre arquitectura avanzada, patrones multi-agente y cómo construir sistemas que escalan — no solo en código, sino en equipo.",
+            subtitle: "Arquitecto de tecnología con más de 14 años construyendo software. Llevo stacks heredados a plataformas cloud-first con Go y Kubernetes, y escribo sobre arquitectura, agentes de IA en producción y cómo hacer que los sistemas escalen junto con el equipo que los opera.",
         },
         footer: {
             built_with: "Construido con",
@@ -45,7 +45,7 @@ export const dictionaries = {
         },
         hero: {
             title: "Technology Architect & Cloud Strategist",
-            subtitle: "10+ years architecting cloud transformations at Equifax LATAM. I write about production-grade architecture — Go, Kubernetes, Clean Architecture, and integrating AI Agents without breaking your stack.",
+            subtitle: "Technology architect with 14+ years building software and a decade leading cloud transformations at enterprise scale. I write about production-grade architecture: Go, Kubernetes, Clean Architecture, and integrating AI agents without breaking your stack.",
         },
         footer: {
             built_with: "Built with",

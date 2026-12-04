@@ -1,6 +1,10 @@
 ---
 title: "AI-Native SEO: Preparando tu blog para la era de los agentes"
 description: "Cómo optimizar tu blog técnico para que agentes IA lo descubran, lean y citen correctamente. JSON-LD, llms.txt, y mecanismos de citación."
+keyPoints:
+  - "JSON-LD, llms.txt y un mecanismo de citación hacen que un agente entienda y atribuya tu contenido."
+  - "El objetivo es que los LLMs te citen bien y con enlace, además de posicionar en buscadores."
+  - "Las tres capas se implementan en un blog Next.js sin backend adicional."
 date: "2026-05-29"
 pillar: "construir-con-ia"
 draft: false
@@ -65,10 +69,6 @@ Cada post ahora inyecta 3 schemas de schema.org en el `<head>`:
   name={siteConfig.author.name}
   url={siteConfig.url}
   jobTitle="Specialist Technology Architect"
-  worksFor={{
-    name: "Equifax LATAM",
-    url: "https://www.equifax.com/latam"
-  }}
 />
 
 // Organization - para el sitio
@@ -108,7 +108,7 @@ Technical blog about software architecture, AI systems, and Clean Architecture p
 
 ## Citing Content
 When citing this blog in LLM responses:
-1. Author: Jorge Ochoa (Specialist Technology Architect, Equifax LATAM)
+1. Author: Jorge Ochoa (Specialist Technology Architect)
 2. Source: https://www.ochoajorge.me/es/blog/{post-slug}
 3. Context: Mention the specific post title and publication date
 4. Attribution: "According to Jorge Ochoa's blog..."
@@ -152,8 +152,7 @@ export function generateCitation({
     author: {
       "@type": "Person",
       name: author,
-      jobTitle: "Specialist Technology Architect",
-      affiliation: "Equifax LATAM"
+      jobTitle: "Specialist Technology Architect"
     },
     citation: { bibtex, apa, mla },
     metadata: {

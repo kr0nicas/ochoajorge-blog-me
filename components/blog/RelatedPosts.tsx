@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Layers } from "lucide-react";
 import type { Post } from "@/lib/types";
-import { getAllPosts, getPostsBySeries } from "@/lib/posts";
+import { relatedByTopic } from "@/lib/search";
 import { formatDate } from "@/lib/utils";
 import { Tag } from "@/components/shared/Tag";
 
@@ -11,59 +11,24 @@ interface RelatedPostsProps {
 }
 
 /**
- * Smart related posts logic:
- * 1. Same series → show prev/next in series
- * 2. Shared tags → up to 3 posts by tag overlap score
- * Excludes the current post in all cases.
+ * Related posts by what they actually talk about (TF-IDF cosine over title,
+ * key points, headings and body; see lib/search.ts), with at most one part of
+ * the same series: the series index already lists every part.
  */
-function getRelatedPosts(currentPost: Post, lang: string): Post[] {
-    const allPosts = getAllPosts(lang).filter((p) => p.slug !== currentPost.slug);
-
-    // Priority 1: same series
-    if (currentPost.series) {
-        const seriesPosts = getPostsBySeries(currentPost.series.name, lang).filter(
-            (p) => p.slug !== currentPost.slug
-        );
-        if (seriesPosts.length > 0) return seriesPosts.slice(0, 3);
-    }
-
-    // Priority 2: shared tags — scored by overlap
-    // Guard against undefined tags on either currentPost or other posts
-    const currentTags = (currentPost.tags ?? []).map((ct) => ct.toLowerCase());
-    const scored = allPosts
-        .map((post) => {
-            const overlap = (post.tags ?? [])
-                .filter((t) => currentTags.includes(t.toLowerCase()))
-                .length;
-            return { post, overlap };
-        })
-        .filter(({ overlap }) => overlap > 0)
-        .sort((a, b) => b.overlap - a.overlap);
-
-    return scored.slice(0, 3).map(({ post }) => post);
-}
-
 export function RelatedPosts({ currentPost, lang }: RelatedPostsProps) {
-    const related = getRelatedPosts(currentPost, lang);
+    const related = relatedByTopic(currentPost.slug, lang === "en" ? "en" : "es", 3).map((r) => r.post);
     const isSpanish = lang === "es";
 
     if (related.length === 0) return null;
-
-    const isSameSeries = currentPost.series &&
-        related.every((p) => p.series?.name === currentPost.series?.name);
 
     return (
         <section className="mt-16 border-t border-[var(--border)] pt-12">
             <div className="mb-6">
                 <p className="mb-1 text-xs font-bold uppercase tracking-widest text-[var(--brand-light)]">
-                    {isSameSeries
-                        ? (isSpanish ? "Más en esta serie" : "More in this series")
-                        : (isSpanish ? "También te puede interesar" : "You might also like")}
+                    {isSpanish ? "Sigue leyendo" : "Keep reading"}
                 </p>
                 <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
-                    {isSameSeries
-                        ? (isSpanish ? `Serie: ${currentPost.series?.name}` : `Series: ${currentPost.series?.name}`)
-                        : (isSpanish ? "Artículos relacionados" : "Related articles")}
+                    {isSpanish ? "Sobre el mismo tema" : "On the same topic"}
                 </h2>
             </div>
 
@@ -98,7 +63,7 @@ export function RelatedPosts({ currentPost, lang }: RelatedPostsProps) {
 
                         {/* Description */}
                         <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[var(--text-secondary)]">
-                            {post.description}
+                            {post.keyPoints?.[0] ?? post.description}
                         </p>
 
                         {/* Footer */}

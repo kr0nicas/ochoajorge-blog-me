@@ -36,6 +36,10 @@ Responder antes de escribir una línea:
 ---
 title: "Título con Keyword al Inicio"
 description: "Descripción de exactamente 150-160 caracteres optimizada para SEO y legible para humanos. Revisa el contador."
+keyPoints: # 3 puntos clave: una frase cada uno, <180 caracteres, voz del autor, sin "esto no es X, es Y" ni nombres de productos propios
+  - "Primer punto clave."
+  - "Segundo punto clave."
+  - "Tercer punto clave."
 date: "2026-03-04"
 tags: ["arquitectura", "python", "fastapi"]
 pillar: "arquitectura"
@@ -188,6 +192,7 @@ Antes de cambiar `draft: false`, verificar:
 
 - [ ] `title` tiene keyword principal en las primeras 3 palabras
 - [ ] `description` tiene entre 150-160 caracteres exactos
+- [ ] `keyPoints` tiene 3 frases (<180 caracteres) que resumen lo que se lleva el lector
 - [ ] `tags` están en el idioma del post (ES/EN)  
 - [ ] `date` es correcta en formato `YYYY-MM-DD`
 - [ ] Al menos 1 `h2` con keyword secundaria

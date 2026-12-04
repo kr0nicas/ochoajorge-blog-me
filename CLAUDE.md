@@ -30,6 +30,7 @@ npm run type-check
 npm run post:new -- "Post Title" [es|en]
 npm run post:new -- --type bitacora|radar "Post Title" [es|en]
 npm run seo:audit [es|en]
+npm run newsletter:draft -- <slug> [es|en]   # Resend broadcast DRAFT, never sends
 ```
 
 ## Content Architecture
@@ -52,6 +53,10 @@ Required in practice:
 ---
 title: "Post title"
 description: "150-160 char SEO description"
+keyPoints:          # 3 takeaways shown above the post ("En 30 segundos") and in /slug.md
+  - "One sentence, under 180 chars, author's voice."
+  - "..."
+  - "..."
 date: "YYYY-MM-DD"
 tags: ["tag-1", "tag-2"]
 draft: true
@@ -95,6 +100,11 @@ series:
 | Editorial lines (bitácora, radar) | `lib/editorial-lines.ts`, `app/[lang]/{bitacora,radar}/` |
 | Tag synonyms | `lib/tags.ts` (add an alias instead of retagging old posts) |
 | Renamed or merged posts | `config/post-redirects.json` (308 from old slug) |
+| Code fences (title, line highlight, numbers) | `lib/rehype-code-meta.ts` — ` ```ts title="x.ts" {2,4-6} showLineNumbers ` |
+| "Empieza aquí" reading paths | `lib/start-here.ts` (3-5 slugs per pillar, with the why) |
+| Search (BM25 + embeddings) and related posts | `lib/search.ts`, `lib/semantic-search.ts` (`GEMINI_API_KEY` enables embeddings) |
+| LLM views (llms.txt, /slug.md) | `lib/llms.ts`, `lib/post-markdown.ts` |
+| schema.org graph (JSON-LD) | `lib/structured-data.ts` |
 | Social copy (LinkedIn, X) | `content/social/{lang}/` |
 
 ## Agent Workflow

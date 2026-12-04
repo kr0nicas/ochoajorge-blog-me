@@ -14,7 +14,6 @@ function SubmitButton({ lang }: { lang: string }) {
         <button
             type="submit"
             disabled={pending}
-            id="newsletter-submit-btn"
             className="group flex h-11 shrink-0 items-center gap-2 rounded-xl bg-[var(--brand)] px-5 text-sm font-semibold text-[var(--text-on-brand)] shadow-[var(--shadow-brand-sm)] transition-all duration-200 hover:bg-[var(--brand-dark)] hover:shadow-[var(--shadow-brand)] disabled:cursor-not-allowed disabled:opacity-60"
         >
             {pending ? (
@@ -29,14 +28,28 @@ function SubmitButton({ lang }: { lang: string }) {
     );
 }
 
+/* ── Honeypot: hidden from people and assistive tech, bots fill it ── */
+function Honeypot() {
+    return (
+        <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+            <label>
+                Website
+                <input type="text" name="website" tabIndex={-1} autoComplete="off" defaultValue="" />
+            </label>
+        </div>
+    );
+}
+
 /* ── Main component ───────────────────────────────────────────── */
 interface NewsletterFormProps {
     lang?: string;
     /** compact: single-line inline form. default: full card with description */
     variant?: "compact" | "full";
+    /** Distinguishes ids when two compact forms share a page (post + footer) */
+    idSuffix?: string;
 }
 
-export function NewsletterForm({ lang = "es", variant = "full" }: NewsletterFormProps) {
+export function NewsletterForm({ lang = "es", variant = "full", idSuffix = "footer" }: NewsletterFormProps) {
     const isSpanish = lang === "es";
     const formRef = useRef<HTMLFormElement>(null);
 
@@ -56,10 +69,14 @@ export function NewsletterForm({ lang = "es", variant = "full" }: NewsletterForm
             <div>
                 <form ref={formRef} action={action} className="flex gap-2">
                     <input type="hidden" name="lang" value={lang} />
+                    <Honeypot />
+                    <label htmlFor={`newsletter-email-compact-${idSuffix}`} className="sr-only">
+                        {isSpanish ? "Tu email" : "Your email"}
+                    </label>
                     <input
                         type="email"
                         name="email"
-                        id="newsletter-email-compact"
+                        id={`newsletter-email-compact-${idSuffix}`}
                         required
                         placeholder={isSpanish ? "tu@email.com" : "you@email.com"}
                         className={inputClasses}
@@ -69,6 +86,7 @@ export function NewsletterForm({ lang = "es", variant = "full" }: NewsletterForm
                 </form>
                     {state && (
                         <p
+                            role="status"
                             key={state.success ? "ok" : "err"}
                             className={`anim-fade-in mt-2 flex items-center gap-1.5 text-xs font-medium ${state.success ? "text-emerald-500" : "text-red-400"}`}
                         >
@@ -115,6 +133,7 @@ export function NewsletterForm({ lang = "es", variant = "full" }: NewsletterForm
                 {/* Form */}
                     {state?.success ? (
                         <div
+                            role="status"
                             key="success"
                             className="anim-fade-in mt-6 flex items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-5 py-4"
                         >
@@ -131,6 +150,10 @@ export function NewsletterForm({ lang = "es", variant = "full" }: NewsletterForm
                             className="mt-6"
                         >
                             <input type="hidden" name="lang" value={lang} />
+                            <Honeypot />
+                            <label htmlFor="newsletter-email-full" className="sr-only">
+                                {isSpanish ? "Tu email" : "Your email"}
+                            </label>
                             <div className="flex flex-col gap-3 sm:flex-row">
                                 <input
                                     type="email"
@@ -147,6 +170,7 @@ export function NewsletterForm({ lang = "es", variant = "full" }: NewsletterForm
                             {/* Error */}
                                 {state?.success === false && (
                                     <p
+                                        role="alert"
                                         className="anim-fade-in mt-2 flex items-center gap-1.5 text-xs text-red-400"
                                     >
                                         <AlertCircle className="h-3.5 w-3.5" />

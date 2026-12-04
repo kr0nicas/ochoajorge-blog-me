@@ -59,7 +59,7 @@ export const siteConfig = {
         name: siteMetadata.authorName,
         twitter: "@kr0nicas",
         github: "https://github.com/kr0nicas",
-        linkedin: "https://www.linkedin.com/in/jorge-ochoa-rebollo/",
+        linkedin: "https://www.linkedin.com/in/jorge-ochoa-rebollo",
         bluesky: "https://bsky.app/profile/kr0nicas.bsky.social",
     },
     keywords: [

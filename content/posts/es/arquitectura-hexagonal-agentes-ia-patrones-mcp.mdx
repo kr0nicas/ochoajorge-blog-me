@@ -1,6 +1,10 @@
 ---
 title: "Arquitectura Hexagonal con Agentes IA: Patrones de Integración Prácticos"
 description: "Integra MCP y agentes IA con arquitectura hexagonal. Patrones producción-ready en Python FastAPI pgvector para sistemas escalables y testeables."
+keyPoints:
+  - "Con arquitectura hexagonal, MCP y el LLM quedan como adaptadores y el caso de uso se prueba sin servidores reales."
+  - "Los circuit breakers son obligatorios: una tool de MCP con timeout puede colgar todo el sistema."
+  - "Los domain events dan trazabilidad completa cuando un agente devuelve un resultado incorrecto."
 date: "2026-07-06"
 pillar: "arquitectura"
 tags: ["arquitectura", "hexagonal", "agentes-ia", "mcp", "python"]
