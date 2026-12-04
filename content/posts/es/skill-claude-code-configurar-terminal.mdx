@@ -149,7 +149,7 @@ Con `curl … | sh` aplico la misma regla. Ningún instalador remoto corre sin q
 
 ## Lo que encontré al probarla
 
-Escribí 26 pruebas que corren sobre un `$HOME` temporal y probé en una Ubuntu 24.04 limpia. Tres hallazgos cambiaron el código.
+Escribí 26 pruebas que corren sobre un `$HOME` temporal y probé en una Ubuntu 24.04 limpia. Tres hallazgos cambiaron el código, y el CI encontró un cuarto.
 
 **fzf 0.44 no sabe `fzf --zsh`.** La integración moderna, `source <(fzf --zsh)`, existe desde fzf 0.48. Ubuntu 24.04 trae la 0.44, donde ese comando falla y los atajos Ctrl-R y Ctrl-T vienen como archivos sueltos en `/usr/share/doc/fzf/examples/`. El init generado prueba primero el comando y, si falla, busca los archivos del paquete en las rutas de Debian, Arch y Fedora. Casi todas las guías dan por hecho la versión nueva.
 
@@ -157,7 +157,7 @@ Escribí 26 pruebas que corren sobre un `$HOME` temporal y probé en una Ubuntu 
 
 **Dos ejecuciones en el mismo segundo pisaban el respaldo.** El directorio de respaldo se llamaba con la fecha hasta el segundo. La prueba de idempotencia corre `apply.sh` dos veces seguidas, la segunda caía en el mismo segundo, reutilizaba el directorio y, al no tener cambios, lo borraba con el respaldo bueno dentro. Una persona difícilmente lo provoca a mano. Un agente que reintenta un comando sí. Ahora cada ejecución tiene un nombre único y un respaldo nunca se reutiliza.
 
-El CI añade una cuarta comprobación: corre las mismas pruebas en macOS con el bash 3.2 del sistema, sin arrays asociativos ni `sed -i`, porque es el bash que encuentra cualquiera que abra la Terminal de un Mac sin haber instalado nada.
+El CI añadió dos más. Corre las mismas pruebas en macOS con el bash 3.2 del sistema, sin arrays asociativos ni `sed -i`, porque es el bash que encuentra cualquiera que abra la Terminal de un Mac sin haber instalado nada. Y en su primera ejecución falló donde mi contenedor pasaba: un runner de CI no tiene terminal, así que `zsh -i` arranca sin editor de línea y los atajos de fzf revientan con `can't change option: zle`. Le pasa igual a quien lanza `zsh -i -c` desde un script. Ahora los atajos solo se cargan si hay editor de línea, y la prueba arranca zsh dentro de una pseudo-terminal y compara su salida contra la de un `.zshrc` vacío, para que lo que imprime el sistema no cuente como error nuestro.
 
 ## Deshacer de verdad
 
