@@ -2,7 +2,6 @@
 
 import { useActionState, useEffect, useRef } from "react";
 import { useFormStatus } from "react-dom";
-import { motion, AnimatePresence } from "framer-motion";
 import { Mail, ArrowRight, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { subscribeToNewsletter } from "@/lib/actions/newsletter";
 
@@ -68,14 +67,10 @@ export function NewsletterForm({ lang = "es", variant = "full" }: NewsletterForm
                     />
                     <SubmitButton lang={lang} />
                 </form>
-                <AnimatePresence mode="wait">
                     {state && (
-                        <motion.p
+                        <p
                             key={state.success ? "ok" : "err"}
-                            initial={{ opacity: 0, y: -4 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0 }}
-                            className={`mt-2 flex items-center gap-1.5 text-xs font-medium ${state.success ? "text-emerald-500" : "text-red-400"}`}
+                            className={`anim-fade-in mt-2 flex items-center gap-1.5 text-xs font-medium ${state.success ? "text-emerald-500" : "text-red-400"}`}
                         >
                             {state.success ? (
                                 <CheckCircle2 className="h-3.5 w-3.5" />
@@ -83,9 +78,8 @@ export function NewsletterForm({ lang = "es", variant = "full" }: NewsletterForm
                                 <AlertCircle className="h-3.5 w-3.5" />
                             )}
                             {state.success ? state.message : state.error}
-                        </motion.p>
+                        </p>
                     )}
-                </AnimatePresence>
             </div>
         );
     }
@@ -119,27 +113,22 @@ export function NewsletterForm({ lang = "es", variant = "full" }: NewsletterForm
                 </p>
 
                 {/* Form */}
-                <AnimatePresence mode="wait">
                     {state?.success ? (
-                        <motion.div
+                        <div
                             key="success"
-                            initial={{ opacity: 0, scale: 0.97 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            className="mt-6 flex items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-5 py-4"
+                            className="anim-fade-in mt-6 flex items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-5 py-4"
                         >
                             <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-500" />
                             <p className="text-sm font-medium text-emerald-400">
                                 {state.message}
                             </p>
-                        </motion.div>
+                        </div>
                     ) : (
-                        <motion.form
+                        <form
                             key="form"
                             ref={formRef}
                             action={action}
                             className="mt-6"
-                            initial={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
                         >
                             <input type="hidden" name="lang" value={lang} />
                             <div className="flex flex-col gap-3 sm:flex-row">
@@ -156,28 +145,22 @@ export function NewsletterForm({ lang = "es", variant = "full" }: NewsletterForm
                             </div>
 
                             {/* Error */}
-                            <AnimatePresence>
                                 {state?.success === false && (
-                                    <motion.p
-                                        initial={{ opacity: 0, y: -4 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        exit={{ opacity: 0 }}
-                                        className="mt-2 flex items-center gap-1.5 text-xs text-red-400"
+                                    <p
+                                        className="anim-fade-in mt-2 flex items-center gap-1.5 text-xs text-red-400"
                                     >
                                         <AlertCircle className="h-3.5 w-3.5" />
                                         {state.error}
-                                    </motion.p>
+                                    </p>
                                 )}
-                            </AnimatePresence>
 
                             <p className="mt-3 text-xs text-[var(--text-muted)]">
                                 {isSpanish
                                     ? "Sin spam. Cancela cuando quieras."
                                     : "No spam. Unsubscribe anytime."}
                             </p>
-                        </motion.form>
+                        </form>
                     )}
-                </AnimatePresence>
             </div>
         </section>
     );

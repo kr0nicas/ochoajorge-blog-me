@@ -1,8 +1,4 @@
-"use client";
-
-import { Children, cloneElement, isValidElement, useState, type ReactElement } from "react";
-import { Copy, CheckCheck } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { Children, cloneElement, isValidElement, type ReactElement } from "react";
 import { cn } from "@/lib/utils";
 
 /* ══════════════════════════════════════════════════════════════
@@ -29,35 +25,35 @@ const calloutConfig: Record<CalloutType, { icon: string; label: string; bg: stri
         label: "Información",
         bg: "rgba(59, 130, 246, 0.07)",
         border: "rgba(59, 130, 246, 0.25)",
-        text: "#3b82f6",
+        text: "var(--callout-info)",
     },
     tip: {
         icon: "✨",
         label: "Tip",
         bg: "rgba(16, 185, 129, 0.07)",
         border: "rgba(16, 185, 129, 0.25)",
-        text: "#10b981",
+        text: "var(--callout-tip)",
     },
     warning: {
         icon: "⚠️",
         label: "Atención",
         bg: "rgba(245, 158, 11, 0.07)",
         border: "rgba(245, 158, 11, 0.25)",
-        text: "#f59e0b",
+        text: "var(--callout-warning)",
     },
     danger: {
         icon: "🚨",
         label: "Peligro",
         bg: "rgba(239, 68, 68, 0.07)",
         border: "rgba(239, 68, 68, 0.25)",
-        text: "#ef4444",
+        text: "var(--callout-danger)",
     },
     success: {
         icon: "✅",
         label: "Excelente",
         bg: "rgba(34, 197, 94, 0.07)",
         border: "rgba(34, 197, 94, 0.25)",
-        text: "#22c55e",
+        text: "var(--callout-success)",
     },
 };
 
@@ -220,95 +216,5 @@ export function Step({
     );
 }
 
-/* ══════════════════════════════════════════════════════════════
-   <CodeComparison /> — Before/After tabbed code blocks
-
-   Usage in MDX:
-   <CodeComparison
-     before={{
-       label: "❌ Antes",
-       code: `direct db call here`
-     }}
-     after={{
-       label: "✅ Después",
-       code: `clean repository pattern`
-     }}
-   />
-   ══════════════════════════════════════════════════════════════ */
-
-export function CodeComparison({
-    before,
-    after,
-}: {
-    before: string;
-    after: string;
-}) {
-    const [tab, setTab] = useState<"before" | "after">("before");
-    const [copied, setCopied] = useState(false);
-
-    // Parse JSON strings
-    const beforeObj = before ? JSON.parse(before) : { label: "", code: "" };
-    const afterObj = after ? JSON.parse(after) : { label: "", code: "" };
-    const currentCode = tab === "before" ? beforeObj.code : afterObj.code;
-
-    const copy = () => {
-        navigator.clipboard.writeText(currentCode);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-    };
-
-    return (
-        <div className="not-prose my-6 overflow-hidden rounded-xl border border-[var(--border)] shadow-lg">
-            {/* Tabs */}
-            <div className="flex items-center justify-between border-b border-[#232326] bg-[#1a1a1c] px-3 py-2">
-                <div className="flex gap-1">
-                    {(["before", "after"] as const).map((t) => (
-                        <button
-                            key={t}
-                            onClick={() => setTab(t)}
-                            className={cn(
-                                "rounded-md px-3 py-1 text-xs font-semibold transition-all duration-150",
-                                tab === t
-                                    ? "bg-[var(--brand)] text-[var(--text-on-brand)]"
-                                    : "text-[#a8a8a8] hover:text-[#fafafa]"
-                            )}
-                        >
-                            {t === "before" ? beforeObj.label : afterObj.label}
-                        </button>
-                    ))}
-                </div>
-                <button
-                    onClick={copy}
-                    className="flex items-center gap-1 rounded-md border border-[#232326] px-2 py-1 text-[10px] text-[#a8a8a8] transition-all duration-150 hover:border-[#6b8cff] hover:text-[#6b8cff]"
-                >
-                    <AnimatePresence mode="wait" initial={false}>
-                        {copied ? (
-                            <motion.span key="check" initial={{ scale: 0.8 }} animate={{ scale: 1 }} className="flex items-center gap-1 text-emerald-400">
-                                <CheckCheck className="h-3 w-3" /> Copiado
-                            </motion.span>
-                        ) : (
-                            <motion.span key="copy" initial={{ scale: 0.8 }} animate={{ scale: 1 }} className="flex items-center gap-1">
-                                <Copy className="h-3 w-3" /> Copiar
-                            </motion.span>
-                        )}
-                    </AnimatePresence>
-                </button>
-            </div>
-
-            {/* Code */}
-            <AnimatePresence mode="wait">
-                <motion.pre
-                    key={tab}
-                    initial={{ opacity: 0, x: tab === "after" ? 8 : -8 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.15 }}
-                    className="overflow-x-auto bg-[#0f0f10] p-4 text-xs leading-relaxed text-[#fafafa]"
-                    style={{ fontFamily: "var(--font-mono)" }}
-                >
-                    <span className="font-mono whitespace-pre">{currentCode}</span>
-                </motion.pre>
-            </AnimatePresence>
-        </div>
-    );
-}
+// Interactive (client) component, re-exported so MDX keeps a single import.
+export { CodeComparison } from "./CodeComparison";
