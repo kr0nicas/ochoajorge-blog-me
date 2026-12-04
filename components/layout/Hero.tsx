@@ -1,6 +1,3 @@
-"use client";
-
-import { motion } from "framer-motion";
 import { Github, Linkedin } from "lucide-react";
 
 interface HeroProps {
@@ -12,20 +9,6 @@ interface HeroProps {
         subtitle: string;
     };
 }
-
-const containerVariants = {
-    hidden: {},
-    visible: { transition: { staggerChildren: 0.1, delayChildren: 0.05 } },
-} as const;
-
-const itemVariants = {
-    hidden: { opacity: 0, y: 16 },
-    visible: {
-        opacity: 1,
-        y: 0,
-        transition: { duration: 0.5, ease: "easeOut" as const },
-    },
-} as const;
 
 const BlueskyIcon = ({ className }: { className?: string }) => (
     <svg
@@ -44,49 +27,39 @@ const SOCIAL_LINK_CLASSES =
 export function Hero({ githubUrl, linkedinUrl, blueskyUrl, dict }: HeroProps) {
     return (
         <section className="relative overflow-hidden bg-[var(--bg-base)]">
-            <motion.div
-                variants={containerVariants}
-                initial="hidden"
-                animate="visible"
-                className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8"
-            >
+            <div className="hero-stagger mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
                 {/* Prompt */}
-                <motion.p
-                    variants={itemVariants}
+                <p
                     className="font-mono text-sm text-[var(--brand)]"
                     aria-hidden="true"
                 >
                     $ whoami
-                </motion.p>
+                </p>
 
                 {/* Headline */}
-                <motion.h1
-                    variants={itemVariants}
+                <h1
                     className="mt-4 font-display text-4xl font-bold leading-[1.05] tracking-tight text-[var(--text-primary)] sm:text-6xl lg:text-7xl"
                 >
                     Jorge Ochoa
                     <span className="text-[var(--brand)]">.</span>
-                </motion.h1>
+                </h1>
 
                 {/* Role line */}
-                <motion.p
-                    variants={itemVariants}
+                <p
                     className="mt-3 font-mono text-sm text-[var(--text-muted)]"
                 >
                     {dict.title}
-                </motion.p>
+                </p>
 
                 {/* Subtitle */}
-                <motion.p
-                    variants={itemVariants}
+                <p
                     className="mt-6 max-w-2xl text-base leading-relaxed text-[var(--text-secondary)] sm:text-lg"
                 >
                     {dict.subtitle}
-                </motion.p>
+                </p>
 
                 {/* Socials */}
-                <motion.div
-                    variants={itemVariants}
+                <div
                     className="mt-8 flex flex-wrap items-center gap-3"
                 >
                     <a
@@ -119,8 +92,8 @@ export function Hero({ githubUrl, linkedinUrl, blueskyUrl, dict }: HeroProps) {
                         <BlueskyIcon className="h-3.5 w-3.5" />
                         BS
                     </a>
-                </motion.div>
-            </motion.div>
+                </div>
+            </div>
         </section>
     );
 }

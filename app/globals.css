@@ -36,13 +36,19 @@
 /* ─── LIGHT (default) ────────────────────────────────────────── */
 :root,
 .light {
+  --callout-info: #1d4ed8;
+  --callout-tip: #047857;
+  --callout-warning: #b45309;
+  --callout-danger: #b91c1c;
+  --callout-success: #15803d;
+
   --bg-base: #ffffff;
   --bg-surface: #f4f4f4;
   --bg-elevated: #ececec;
   --bg-overlay: rgba(0, 0, 0, 0.4);
 
   --brand: #0d40f5;
-  --brand-light: #3d63f7;
+  --brand-light: #2448d8;
   --brand-dark: #0a33c4;
   --brand-rgb: 13, 64, 245;
 
@@ -51,7 +57,7 @@
 
   --text-primary: #0a0a0a;
   --text-secondary: #4a4a4a;
-  --text-muted: #6e6e6e;
+  --text-muted: #575757;
   --text-on-brand: #ffffff;
 
   --border: #e8e8e8;
@@ -86,6 +92,12 @@
 
 /* ─── DARK ───────────────────────────────────────────────────── */
 .dark {
+  --callout-info: #3b82f6;
+  --callout-tip: #10b981;
+  --callout-warning: #f59e0b;
+  --callout-danger: #ef4444;
+  --callout-success: #22c55e;
+
   --bg-base: #0c0c0d;
   --bg-surface: #161618;
   --bg-elevated: #1b1b1e;
@@ -101,7 +113,7 @@
 
   --text-primary: #fafafa;
   --text-secondary: #a8a8a8;
-  --text-muted: #7d7d7d;
+  --text-muted: #999999;
   --text-on-brand: #0a0a0a;
 
   --border: #232326;
@@ -365,7 +377,7 @@ h1, h2, h3 {
 .hljs-comment,
 .hljs-quote,
 .hljs-meta {
-  color: #6f6f75;
+  color: #8b8b92;
   font-style: italic;
 }
 
@@ -517,6 +529,58 @@ h1, h2, h3 {
 
 .animate-fade-slide-up {
   animation: fadeSlideUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Scroll reveal without JavaScript (replaces the framer-motion wrapper).
+   Browsers with scroll-driven animations reveal on entry; the rest play once on load. */
+.reveal {
+  animation: fadeSlideUp 0.65s ease-out both;
+  animation-delay: var(--reveal-delay, 0s);
+}
+
+@supports (animation-timeline: view()) {
+  .reveal {
+    animation-timeline: view();
+    animation-range: entry 0% entry 35%;
+    animation-delay: 0s;
+  }
+}
+
+/* Small UI transitions (replace framer-motion in header, theme toggle, search) */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes popIn {
+  from { opacity: 0; transform: translateY(-12px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes spinIn {
+  from { opacity: 0; transform: rotate(-90deg) scale(0.7); }
+  to { opacity: 1; transform: none; }
+}
+.anim-fade-in { animation: fadeIn 0.2s ease-out both; }
+.anim-pop-in { animation: popIn 0.2s ease-out both; }
+.anim-spin-in { animation: spinIn 0.2s ease-out both; }
+
+/* Hero: children fade in one after another on load */
+.hero-stagger > * {
+  animation: fadeSlideUp 0.5s ease-out both;
+}
+.hero-stagger > :nth-child(2) { animation-delay: 0.1s; }
+.hero-stagger > :nth-child(3) { animation-delay: 0.2s; }
+.hero-stagger > :nth-child(4) { animation-delay: 0.3s; }
+.hero-stagger > :nth-child(5) { animation-delay: 0.4s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .hero-stagger > *,
+  .anim-fade-in,
+  .anim-pop-in,
+  .anim-spin-in,
+  .animate-fade-slide-up {
+    animation: none;
+  }
 }
 
 /* ══════════════════════════════════════════════════════════════

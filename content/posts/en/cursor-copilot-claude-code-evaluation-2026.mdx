@@ -1,0 +1,131 @@
+---
+title: "Cursor, Copilot and Claude Code: An Honest Evaluation for Engineering Teams in 2026"
+description: "Cursor, GitHub Copilot and Claude Code evaluated from an architect's point of view: real criteria, CI/CD integration and team governance in 2026."
+date: "2026-04-07"
+pillar: "construir-con-ia"
+tags: ["agentes-ia", "arquitectura"]
+lang: "en"
+type: "radar"
+draft: false
+featured: false
+coverImage: "https://cdn.jsdelivr.net/gh/kr0nicas/ochoajorge-blog-me@og-images/cursor-copilot-claude-code-2026.jpg"
+resources:
+  - label: "Cursor — The AI Code Editor"
+    url: "https://cursor.sh"
+  - label: "GitHub Copilot Documentation"
+    url: "https://docs.github.com/en/copilot"
+  - label: "Claude Code — Anthropic"
+    url: "https://claude.ai/claude-code"
+---
+
+There are two kinds of posts about AI tools for programmers: the ones that compare how many lines of code each tool generates, and the ones that look at what happens when those tools meet a real system, a real team and a real quality bar.
+
+This is the second kind.
+
+I have spent more than a year using Cursor, GitHub Copilot and Claude Code in different contexts, from quick scripts to the agent system that powers this blog. What I share here are decision criteria that matter when code goes to production, drawn from that daily use rather than from lab benchmarks.
+
+## The evaluation framework
+
+Before comparing features, I need a framework. Evaluating AI coding tools without explicit criteria is like choosing a database by which one has the nicest logo. These are the four axes I use:
+
+**Codebase understanding.** Does the tool understand the context of your actual project, or does it work in "single file" mode? A change in a hexagonal architecture can require edits across four layers. If the tool cannot see those dependencies, it generates code that passes the tests and breaks the architecture.
+
+**Reasoning quality.** Can the tool explain why it proposes what it proposes? Can it identify trade-offs? Or does it only generate code that "looks right"?
+
+**Fit with team workflows.** Does it work inside the PR, code review and CI/CD flow the team already has? Or does it require parallel workflows that fragment collaboration?
+
+**Governance.** Can you audit what data goes to the provider? Are there controls to keep the model from reading sensitive files? Can you restrict its behavior to the project's conventions?
+
+## Cursor: the editor that thinks about the project
+
+Cursor is a VS Code fork with a context model that reaches beyond the open file. Its most relevant feature is its ability to index the whole repository and answer questions about it, which matters more than its autocomplete.
+
+**Real strengths.** Codebase context integration is genuinely good. When you tell it "add an endpoint that follows the same pattern as `/es/blog/[slug]`", it understands the project's pattern because it read the existing code. The "Composer" mode for multi-file edits is powerful for refactors.
+
+**Limitations that matter.** Cursor indexes the repository on its cloud infrastructure. For projects with proprietary code or sensitive data, that is a governance issue that needs legal sign-off before adoption. The context model also has limits: large repositories (>500k lines) degrade suggestion quality.
+
+**When it is the right choice.** Small teams (1-5 people) with a mid-sized codebase and no strict data constraints, who want the most integrated editor experience available today.
+
+## GitHub Copilot: the corporate standard
+
+Copilot is the most widely adopted tool in companies because it solves a problem the others do not prioritize: integration with the Microsoft/GitHub corporate stack. SSO, usage policies, auditing, per-seat billing. Copilot has the infrastructure that teams of more than 20 people need to adopt AI in a controlled way.
+
+**Real strengths.** Integration with GitHub pull requests (Copilot Code Review) is the killer feature for large teams. It can review a full PR, spot risky patterns and suggest improvements before it reaches human review. For organizations that already live in the GitHub ecosystem, adoption friction is minimal.
+
+**Limitations that matter.** Line and function autocomplete is good but not outstanding compared with Cursor on whole-project context. Copilot Chat keeps improving but is still less capable than Claude Code at deep architectural reasoning. The experience varies significantly by editor.
+
+**When it is the right choice.** Medium and large organizations with distributed teams, GitHub-centered workflows, and a need for enterprise governance and audit controls.
+
+## Claude Code: the agent that executes
+
+Claude Code works at a different level from the other two. It is an agent that runs in the terminal, reads your codebase, runs commands, edits files and can complete multi-step tasks without constant supervision.
+
+<Callout type="note" title="An important distinction">
+  Cursor and Copilot amplify what the developer does. Claude Code can do things on its own while the developer is not watching. That difference changes the kind of trust you need to place in the tool.
+</Callout>
+
+**Real strengths.** Its architectural reasoning is the best of the three. When you ask it to "refactor the adapter layer to follow the hexagonal pattern already in `lib/posts.ts`", it analyzes the file, understands the pattern and applies the same logic to the new files. Its ability to run commands (tests, builds, linters) and react to their results sets it apart from every other tool.
+
+**Limitations that matter.** It needs more care in defining scope. An autonomous agent without clear instructions can make decisions that are technically correct and architecturally wrong. The CLAUDE.md in this very repository is the answer to that problem: a governance document the agent reads before acting. It is also a command-line tool, with no built-in editor like Cursor's.
+
+**When it is the right choice.** Architects and senior developers working on complex refactors, automated content generation, or flows where the agent needs to run multiple steps. Also for projects where high-level reasoning matters more than autocomplete speed.
+
+## The comparison that matters
+
+<ComparisonTable
+  headers={["Criterion", "Cursor", "Copilot", "Claude Code"]}
+  highlight={2}
+  rows={[
+    ["Whole-project understanding", "High", "Medium", "High"],
+    ["Architectural reasoning quality", "Medium-High", "Medium", "High"],
+    ["Fit with team workflow", "Medium", "High", "Medium"],
+    ["Enterprise governance and auditing", "Low-Medium", "High", "Medium"],
+    ["Autonomy on multi-step tasks", "Low", "Low", "High"],
+    ["Integrated editor experience", "High", "High", "Low (CLI)"],
+    ["Suitable for sensitive proprietary code", "Needs legal review", "Yes (enterprise)", "Yes (local)"],
+  ]}
+/>
+
+## The mistake of picking a single tool
+
+The question "which one is best?" hides its trap in the word "one". The most effective teams I know use combinations:
+
+**Copilot + Claude Code** for corporate teams: Copilot for the daily coding flow inside the IDE, Claude Code for deep refactors and automation that need complex reasoning.
+
+**Cursor + Claude Code** for small teams or startups: Cursor for the editor experience and project context, Claude Code for tasks that require running sequential steps autonomously.
+
+<Callout type="tip" title="The real sign of successful adoption">
+  An AI coding tool is working well when the team stops debating the tool and starts debating the architectural decisions it proposes. That means the tool is producing reviewable work, which is the goal.
+</Callout>
+
+## The criterion nobody mentions: the cost of correction
+
+One criterion is missing from almost every comparison: how easy is it to fix what the tool gets wrong?
+
+Cursor makes a wrong suggestion → you reject it with one keystroke. Low cost.
+
+Copilot suggests a pattern that ignores the project's conventions → you catch it in code review. Medium cost.
+
+Claude Code runs an autonomous refactor that breaks the architectural rules → the agent has already changed 12 files. Potentially high cost.
+
+Claude Code's autonomy is both its greatest strength and its greatest risk. The mitigation is to invest in CLAUDE.md, the governance file that defines what the agent can and cannot do in your project, while keeping your ambition for the tool. Earlier posts in this series, especially the [postmortem of the agent that broke everything](/en/blog/building-with-ai-lo-que-nadie-te-dice-part-3-incident), explore this in depth.
+
+## Recommendation by context
+
+For an **architect working alone or on a small team** on projects with high architectural complexity: Claude Code as the main tool with a well-defined CLAUDE.md, and Cursor for everyday editing.
+
+For an **engineering team at a mid-sized or large company** with established GitHub workflows: Copilot Enterprise as the team standard, and Claude Code for specific automation and deep-refactor use cases.
+
+For a **full-stack developer** who wants the smoothest editor experience: Cursor, with its indexed codebase model, offers the best user experience available today.
+
+## Conclusion
+
+Choosing an AI coding tool is a governance decision dressed up as a technical one. The question to ask is "which one can I audit, restrict and correct when it gets things wrong, inside the workflow my team already has?"
+
+All three tools are capable. The difference lies in what kind of work you will do, how much control you need over that work, and how expensive it is for you when something goes wrong.
+
+What is your current tool stack? And more importantly: what was the biggest mistake one of these tools made in your project?
+
+---
+
+*Spanish original: [Cursor, Copilot y Claude Code: Evaluación Honesta para Equipos de Ingeniería en 2026](/es/blog/cursor-copilot-claude-code-evaluacion-2026).*

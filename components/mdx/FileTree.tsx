@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { ChevronRight, ChevronDown, File, Folder, FolderOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -126,21 +125,15 @@ function TreeNodeView({ node }: { node: TreeNode }) {
             </div>
 
             {/* Children */}
-            <AnimatePresence>
                 {open && hasChildren && (
-                    <motion.div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: "auto" }}
-                        exit={{ opacity: 0, height: 0 }}
-                        transition={{ duration: 0.15 }}
-                        className="ml-4 border-l border-[var(--border)] pl-2"
+                    <div
+                        className="anim-fade-in ml-4 border-l border-[var(--border)] pl-2"
                     >
                         {node.children.map((child, i) => (
                             <TreeNodeView key={i} node={child} />
                         ))}
-                    </motion.div>
+                    </div>
                 )}
-            </AnimatePresence>
         </div>
     );
 }

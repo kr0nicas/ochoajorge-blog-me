@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { BookOpen, X } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
 
 /**
  * ReaderMode — Toggle that hides everything except the article content.
@@ -46,10 +45,8 @@ export function ReaderMode({ lang = "es" }: { lang?: string }) {
     }, [active, toggle]);
 
     return (
-        <motion.button
+        <button
             onClick={toggle}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
             title={
                 active
                     ? isSpanish ? "Salir del modo lector (Esc)" : "Exit reader mode (Esc)"
@@ -61,31 +58,21 @@ export function ReaderMode({ lang = "es" }: { lang?: string }) {
                     : "border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:border-[var(--border-brand)] hover:text-[var(--brand-light)]"
                 }`}
         >
-            <AnimatePresence mode="wait" initial={false}>
                 {active ? (
-                    <motion.span
+                    <span
                         key="exit"
-                        initial={{ rotate: -90, opacity: 0 }}
-                        animate={{ rotate: 0, opacity: 1 }}
-                        exit={{ rotate: 90, opacity: 0 }}
-                        transition={{ duration: 0.15 }}
-                        className="flex items-center"
+                        className="anim-fade-in flex items-center"
                     >
                         <X className="h-3.5 w-3.5" />
-                    </motion.span>
+                    </span>
                 ) : (
-                    <motion.span
+                    <span
                         key="read"
-                        initial={{ rotate: 90, opacity: 0 }}
-                        animate={{ rotate: 0, opacity: 1 }}
-                        exit={{ rotate: -90, opacity: 0 }}
-                        transition={{ duration: 0.15 }}
-                        className="flex items-center"
+                        className="anim-fade-in flex items-center"
                     >
                         <BookOpen className="h-3.5 w-3.5" />
-                    </motion.span>
+                    </span>
                 )}
-            </AnimatePresence>
-        </motion.button>
+        </button>
     );
 }
