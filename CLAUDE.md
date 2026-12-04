@@ -30,6 +30,7 @@ npm run type-check
 npm run post:new -- "Post Title" [es|en]
 npm run post:new -- --type bitacora|radar "Post Title" [es|en]
 npm run seo:audit [es|en]
+npm run newsletter:draft -- <slug> [es|en]   # Resend broadcast DRAFT, never sends
 ```
 
 ## Content Architecture
