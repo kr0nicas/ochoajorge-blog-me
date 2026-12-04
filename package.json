@@ -10,6 +10,7 @@
     "type-check": "tsc --noEmit",
     "post:new": "node scripts/new-post.mjs",
     "post:images": "node scripts/post-images.mjs",
+    "post:images:backfill": "node scripts/backfill-covers.mjs",
     "seo:audit": "node scripts/seo-audit.mjs",
     "check:terms": "node scripts/check-banned-terms.mjs",
     "check:host": "node scripts/check-canonical-host.mjs",
