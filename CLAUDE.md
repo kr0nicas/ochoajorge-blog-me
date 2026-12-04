@@ -91,6 +91,7 @@ series:
 | Blog listing | `app/[lang]/blog/page.tsx` |
 | Site metadata/config | `lib/utils.ts`, `app/[lang]/layout.tsx` |
 | Locale behavior | `middleware.js`, `lib/dictionary.ts` |
+| Series summary and thematic blocks | `lib/series.ts` (add each new part's slug to a block) |
 | Editorial lines (bitácora, radar) | `lib/editorial-lines.ts`, `app/[lang]/{bitacora,radar}/` |
 | Tag synonyms | `lib/tags.ts` (add an alias instead of retagging old posts) |
 | Renamed or merged posts | `config/post-redirects.json` (308 from old slug) |
