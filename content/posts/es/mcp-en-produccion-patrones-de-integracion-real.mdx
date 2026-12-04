@@ -28,7 +28,7 @@ Los desafíos que enfrentamos al integrar MCP en producción no son triviales:
 - **Observabilidad**: ¿Cómo tracingas el flow completo desde el agent hasta el tool y de vuelta?
 - **Versioning**: ¿Cómo manejas cambios en la API de un MCP tool sin romper agents dependientes?
 
-En Equifax LATAM, aprendimos esto de la manera difícil. Tuvimos un MCP server de herramientas financieras que, en producción, causó timeouts en cascada cuando el servicio de credit scoring tuvo un incidente. Los agents no tenían timeouts, no tenían retries, y no había circuit breakers. El resultado: conversaciones colgadas, usuarios frustrados, y un incidente que tardó 3 horas en mitigarse.
+Piensa en un escenario típico: un MCP server expone herramientas que dependen de un servicio externo, y ese servicio se degrada. Si los agents no tienen timeouts, retries ni circuit breakers, la falla se propaga en cascada: conversaciones colgadas, usuarios frustrados y un incidente que tarda horas en mitigarse. Los patrones de este post existen para cortar esa cadena.
 
 ## Core Concept
 
@@ -655,7 +655,7 @@ spec:
 
 ## Lessons Learned
 
-Después de 18 meses running MCP en producción con miles de agents y millones de requests por día, aquí está lo que aprendimos:
+Estas son las lecciones que se repiten en los equipos que operan MCP en producción a escala:
 
 ### Patrones que Funcionan
 
