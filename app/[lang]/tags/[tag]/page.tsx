@@ -53,7 +53,15 @@ export default async function TagPage({ params }: TagPageProps) {
     const allPosts = getAllPosts(lang);
     const isSpanish = lang === "es";
 
-    if (posts.length === 0) notFound();
+    if (posts.length === 0) {
+        // Tags only used in the other language were linked from both locales
+        // and now 404 in Search Console: send them where the posts are.
+        const other = lang === "en" ? "es" : "en";
+        if (getPostsByTag(decoded, other).length > 0) {
+            permanentRedirect(`/${other}/tags/${encodeURIComponent(decoded)}`);
+        }
+        notFound();
+    }
 
     const reactionCounts = await getReactionCounts(
         lang,

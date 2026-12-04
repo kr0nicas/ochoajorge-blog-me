@@ -1,6 +1,6 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
-import { getPostBySlug, getPostSlugs } from "@/lib/posts";
+import { findPostInOtherLocale, getPostBySlug, getPostSlugs } from "@/lib/posts";
 import { compileMDXContent } from "@/lib/mdx";
 import { siteConfig, type MetadataOverride } from "@/lib/utils";
 import { PostHeader } from "@/components/blog/PostHeader";
@@ -102,7 +102,13 @@ export default async function PostPage({ params }: PostPageProps) {
     const { slug, lang } = await params;
     const post = getPostBySlug(slug, lang);
 
-    if (!post) notFound();
+    if (!post) {
+        // /en/blog/<spanish-slug> and the reverse: send readers and crawlers
+        // to the post in the language it was written in instead of a 404.
+        const elsewhere = findPostInOtherLocale(slug, lang);
+        if (elsewhere) permanentRedirect(elsewhere);
+        notFound();
+    }
 
     const { content } = await compileMDXContent(post.content);
     const seriesSlug = post.series ? slugify(post.series.name) : undefined;

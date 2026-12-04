@@ -6,6 +6,7 @@ import { isPillarId, type PillarId } from "./pillars";
 import { isEditorialLineId, type EditorialLineId } from "./editorial-lines";
 import { normalizeTags } from "./tags";
 import { computeReadingStats } from "./post-markdown";
+import postRedirects from "../config/post-redirects.json";
 
 const BASE_POSTS_DIR = path.join(process.cwd(), "content/posts");
 
@@ -225,4 +226,21 @@ export function getPostsByPillar(pillarId: PillarId, locale: string = "es"): Pos
  */
 export function getPostsByType(type: EditorialLineId, locale: string = "es"): Post[] {
     return getAllPosts(locale).filter((post) => post.type === type);
+}
+
+/**
+ * Where a post URL that does not exist in `locale` should go instead.
+ *
+ * Old language switchers produced /en/blog/<spanish-slug> (and the reverse),
+ * which Search Console reports as 404. If the slug, or its renamed version in
+ * config/post-redirects.json, is a published post in the other locale, this
+ * returns that post's path so the page can 308 there. Returns null otherwise.
+ */
+export function findPostInOtherLocale(slug: string, locale: string): string | null {
+    const other = locale === "en" ? "es" : "en";
+    const renamed = (postRedirects as Record<string, Record<string, string>>)[other]?.[slug];
+    for (const candidate of renamed ? [renamed, slug] : [slug]) {
+        if (getPostBySlug(candidate, other)) return `/${other}/blog/${candidate}`;
+    }
+    return null;
 }
