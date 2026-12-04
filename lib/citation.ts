@@ -51,8 +51,7 @@ export function generateCitation({
     author: {
       "@type": "Person",
       name: author,
-      jobTitle: "Specialist Technology Architect",
-      affiliation: "Equifax LATAM"
+      jobTitle: "Specialist Technology Architect"
     },
     citation: {
       bibtex,

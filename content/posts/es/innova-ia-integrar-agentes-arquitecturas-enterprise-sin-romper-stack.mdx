@@ -24,11 +24,11 @@ He visto equipos enfrentarse a este desafío de formas que van desde malas ideas
   Envolver una llamada a LLM en una función y llamarla "agente" no es una arquitectura. Es un wrapper con problemas de observabilidad, testing y escalabilidad. En producción, eso se convierte en deuda técnica que escala exponencialmente.
 </Callout>
 
-En un proyecto reciente para una fintech en LATAM, tuvimos que integrar un sistema de agentes de IA para análisis de riesgo crediticio. La arquitectura existente era sólida: Clean Architecture, hexagonal, microservicios en Go desplegados en Kubernetes. La integración de agentes amenazaba con romper años de disciplina arquitectónica.
+Tomemos un caso de referencia: integrar un sistema de agentes de IA para análisis de riesgo en una plataforma financiera. La arquitectura existente es sólida: Clean Architecture, hexagonal, microservicios en Go desplegados en Kubernetes. La integración de agentes amenaza con romper años de disciplina arquitectónica.
 
-El desafío específico era triple:
+El desafío es triple:
 
-1. **Acoplamiento arquitectónico**: Los agentes necesitaban acceder a dominios core (solicitudes de crédito, historial de pagos, scores de riesgo) sin violar los principios de Clean Architecture
+1. **Acoplamiento arquitectónico**: Los agentes necesitan acceder a dominios core (solicitudes de crédito, historial de pagos, scores de riesgo) sin violar los principios de Clean Architecture
 2. **Observabilidad**: Cómo tracingar el flujo completo desde la entrada del usuario, a través de múltiples agentes, hasta la decisión final
 3. **Escalabilidad**: Agentes de IA tienen patrones de consumo de recursos impredecibles — latencia variable, burst traffic, timeouts no determinísticos
 
@@ -907,11 +907,11 @@ El debugging de sistemas de agentes sin tracing completo es casi imposible. Nece
 HTTP Request → Orchestrator → Worker Pool → MCP Client → MCP Server → Domain Layer → DB
 ```
 
-Usamos OpenTelemetry con Jaeger para visualizar estos traces. Cada componente añade attributes contextuales (request IDs, agent types, tool names). Esto nos permitió:
+OpenTelemetry con Jaeger sirve para visualizar estos traces. Cada componente añade attributes contextuales (request IDs, agent types, tool names). Con eso puedes:
 
-- Detectar que el agente de análisis de riesgo tenía timeouts en el 20% de requests
-- Identificar que el MCP server de bureau data tenía latencia en el p95 de 5 segundos
-- Optimizar el paralelismo de tasks reduciendo el tiempo total de orquestación de 8s a 3s
+- Detectar qué agente acumula timeouts y en qué porcentaje de requests
+- Identificar qué MCP server dispara la latencia en el p95
+- Paralelizar tasks y medir cuánto baja el tiempo total de orquestación
 
 <CodeComparison
   before={`// Sin tracing

@@ -42,6 +42,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
         },
     ]);
 
+    // Spanish-only flagship guide.
+    staticRoutes.push({
+        url: `${BASE_URL}/es/guia-agentes-produccion`,
+        lastModified: now,
+        changeFrequency: "monthly" as const,
+        priority: 0.9,
+    });
+
     // ── Blog posts ────────────────────────────────────────────────
     const postRoutes: MetadataRoute.Sitemap = LOCALES.flatMap((lang) =>
         getAllPosts(lang).map((post) => ({
