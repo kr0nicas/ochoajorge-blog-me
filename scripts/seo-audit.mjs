@@ -121,8 +121,9 @@ for (const locale of targetLocales) {
         }
 
         if (!data.ogImage && !data.coverImage) {
-            console.warn(`Warning: ${locale}/${file} has no ogImage or coverImage defined.`);
-            warnings++;
+            // Drafts are skipped above, so this is a published post: it must ship a cover.
+            console.error(`Error: ${locale}/${file} is published without coverImage (run npm run post:images).`);
+            errors++;
         }
     }
 }
