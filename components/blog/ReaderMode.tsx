@@ -70,7 +70,7 @@ export function ReaderMode({ lang = "es" }: { lang?: string }) {
                         key="read"
                         className="anim-fade-in flex items-center"
                     >
-                        <BookOpen className="h-3.5 w-3.5" />
+                        <BookOpen className="h-4 w-4" />
                     </span>
                 )}
         </button>

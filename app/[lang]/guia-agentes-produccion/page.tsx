@@ -124,7 +124,7 @@ export default async function FlagshipGuidePage({ params }: { params: Promise<{ 
                                             href={`/es/blog/${post.slug}`}
                                             className="group inline-flex items-start gap-2 text-sm text-[var(--text-secondary)] hover:text-[var(--brand)]"
                                         >
-                                            <ArrowRight className="mt-0.5 h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                                            <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
                                             {post.title}
                                         </Link>
                                     </li>

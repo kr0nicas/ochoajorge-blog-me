@@ -48,7 +48,7 @@ export function SeriesIndex({ seriesName, currentSlug, lang }: SeriesIndexProps)
                             className="group rounded-xl border border-[var(--border)] p-4 no-underline transition-colors hover:border-[var(--border-brand)]"
                         >
                             <span className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                                 {isSpanish ? "Anterior" : "Previous"}
                             </span>
                             <span className="mt-1 block text-sm font-medium text-[var(--text-primary)] group-hover:text-[var(--brand-light)]">
@@ -66,7 +66,7 @@ export function SeriesIndex({ seriesName, currentSlug, lang }: SeriesIndexProps)
                         >
                             <span className="flex items-center justify-end gap-1 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                                 {isSpanish ? "Siguiente" : "Next"}
-                                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                                <ArrowRight className="h-4 w-4" aria-hidden="true" />
                             </span>
                             <span className="mt-1 block text-sm font-medium text-[var(--text-primary)] group-hover:text-[var(--brand-light)]">
                                 {nav.next.title}
@@ -128,7 +128,7 @@ export function SeriesIndex({ seriesName, currentSlug, lang }: SeriesIndexProps)
                     className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-[var(--brand-light)] no-underline hover:underline"
                 >
                     {isSpanish ? "Ir a la página de la serie" : "Go to the series page"}
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
             </details>
         </section>

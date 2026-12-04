@@ -44,35 +44,9 @@ La clave es entender que **los agentes IA son una nueva capa en tu arquitectura,
 
 ### La Arquitectura Hexagonal Adaptada para Agentes
 
-En arquitectura hexagonal tradicional, tienes:
+A la izquierda, las capas de una arquitectura hexagonal tradicional. A la derecha, el mismo patrón extendido para integrar agentes IA:
 
-```
-┌─────────────────────────────────────────┐
-│     Adaptadores de Entrada (HTTP)       │
-├─────────────────────────────────────────┤
-│          Aplicación (Use Cases)         │
-├─────────────────────────────────────────┤
-│        Dominio Core (Entities)          │
-├─────────────────────────────────────────┤
-│    Adaptadores de Salida (DB, APIs)     │
-└─────────────────────────────────────────┘
-```
-
-Para integrar agentes IA, extendemos este patrón:
-
-```
-┌─────────────────────────────────────────┐
-│     Adaptadores de Entrada (HTTP)       │
-├─────────────────────────────────────────┤
-│          Aplicación (Use Cases)         │
-│         + Agent Orchestration Layer     │
-├─────────────────────────────────────────┤
-│        Dominio Core (Entities)          │
-├─────────────────────────────────────────┤
-│    Adaptadores de Salida (DB, APIs)     │
-│    + MCP Servers (Tool Contracts)       │
-└─────────────────────────────────────────┘
-```
+<Diagram id="enterprise-layers-agents" />
 
 <Callout type="tip">
   El **Agent Orchestration Layer** vive en la capa de aplicación, no en el dominio core. Los agentes coordinan use cases existentes — no reemplazan la lógica de negocio. Esto mantiene el dominio core agnóstico a la implementación de IA.

@@ -15,7 +15,7 @@ import { ReferencePanel } from "@/components/blog/ReferencePanel";
 import { CitationButton } from "@/components/blog/CitationButton";
 import { ShareButton } from "@/components/blog/ShareButton";
 import { PostSubscribe } from "@/components/blog/PostSubscribe";
-import { Github } from "lucide-react";
+import { GitHubIcon } from "@/components/icons/BrandIcons";
 import { slugify } from "@/lib/utils";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { postGraph } from "@/lib/structured-data";
@@ -213,7 +213,7 @@ export default async function PostPage({ params }: PostPageProps) {
                                         rel="noopener noreferrer"
                                         className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-2 text-sm text-[var(--text-secondary)] transition-all duration-200 hover:border-[var(--brand)] hover:text-[var(--brand-light)] no-underline"
                                     >
-                                        <Github className="h-4 w-4" />
+                                        <GitHubIcon className="h-4 w-4" />
                                         {isSpanish ? "Abrir en GitHub" : "Open on GitHub"}
                                     </a>
                                 </div>

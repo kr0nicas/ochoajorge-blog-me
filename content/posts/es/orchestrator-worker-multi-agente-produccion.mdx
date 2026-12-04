@@ -45,26 +45,7 @@ El patrón define dos roles con responsabilidades distintas:
 
 **Workers:** son agentes especializados con acceso a un subconjunto acotado de herramientas. Reciben una subtarea específica, la ejecutan, y devuelven un resultado estructurado al orchestrator. No toman decisiones sobre el flujo global.
 
-```
-                    Objetivo
-                       │
-              ┌────────▼────────┐
-              │   Orchestrator  │
-              │  (razona+planea)│
-              └──┬──────────┬───┘
-                 │          │
-        ┌────────▼──┐  ┌────▼──────┐
-        │  Worker A │  │  Worker B │
-        │ (búsqueda)│  │ (redacción│
-        └───────────┘  └───────────┘
-                 │          │
-              ┌──▼──────────▼───┐
-              │   Orchestrator  │
-              │  (sintetiza)    │
-              └─────────────────┘
-                       │
-                   Resultado
-```
+<Diagram id="orchestrator-worker" />
 
 ## Implementación Paso a Paso
 

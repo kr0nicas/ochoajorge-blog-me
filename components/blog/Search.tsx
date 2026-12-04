@@ -117,7 +117,7 @@ export function Search({ dict }: SearchProps) {
                 className="group flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]/50 px-3 py-1.5 text-xs text-[var(--text-muted)] transition-all duration-200 hover:border-[var(--brand)] hover:bg-[var(--brand)]/5"
                 aria-label={isSpanish ? "Buscar posts" : "Search posts"}
             >
-                <SearchIcon className="h-3.5 w-3.5 transition-colors group-hover:text-[var(--brand-light)]" />
+                <SearchIcon className="h-4 w-4 transition-colors group-hover:text-[var(--brand-light)]" />
                 <span className="hidden sm:inline">{dict.search}</span>
                 <kbd className="hidden rounded bg-[var(--border-strong)] px-1.5 py-0.5 font-sans text-[10px] font-bold sm:inline group-hover:bg-[var(--brand)]/10 group-hover:text-[var(--brand-light)]">
                     ⌘K

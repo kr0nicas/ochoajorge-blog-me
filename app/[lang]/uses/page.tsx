@@ -407,7 +407,7 @@ export default async function UsesPage({
                                                     aria-label={`Visit ${item.name}`}
                                                     className="shrink-0 rounded-md border border-[var(--border)] p-1 text-[var(--text-muted)] opacity-0 transition-all duration-200 group-hover:opacity-100 hover:border-[var(--border-brand)] hover:text-[var(--brand-light)]"
                                                 >
-                                                    <Globe className="h-3.5 w-3.5" />
+                                                    <Globe className="h-4 w-4" />
                                                 </a>
                                             )}
                                         </div>
