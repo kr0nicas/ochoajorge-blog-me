@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import { normalizeTag } from "@/lib/tags";
+import { normalizeTag, RETIRED_TAG_REDIRECTS } from "@/lib/tags";
 import { getPostsByTag, getAllTags, getAllPosts } from "@/lib/posts";
 import { PostCard } from "@/components/blog/PostCard";
 import { Tag } from "@/components/shared/Tag";
@@ -42,6 +42,11 @@ export default async function TagPage({ params }: TagPageProps) {
     const canonicalTag = normalizeTag(decoded);
     if (canonicalTag && canonicalTag !== decoded.toLowerCase()) {
         permanentRedirect(`/${lang}/tags/${encodeURIComponent(canonicalTag)}`);
+    }
+    // Dropped tags (alias "") keep their indexed URL alive with a redirect.
+    if (!canonicalTag) {
+        const target = RETIRED_TAG_REDIRECTS[decoded.toLowerCase()];
+        permanentRedirect(target ? `/${lang}/tags/${encodeURIComponent(target)}` : `/${lang}/blog`);
     }
     const posts = getPostsByTag(decoded, lang);
     const allTags = getAllTags(lang);
