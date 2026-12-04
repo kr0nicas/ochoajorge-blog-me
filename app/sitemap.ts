@@ -83,6 +83,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
         const base = lang === "es" ? "temas" : "topics";
         return [
             {
+                url: `${BASE_URL}/${lang}/${lang === "es" ? "empieza-aqui" : "start-here"}`,
+                lastModified: now,
+                changeFrequency: "monthly" as const,
+                priority: 0.8,
+            },
+            {
                 url: `${BASE_URL}/${lang}/${base}`,
                 lastModified: now,
                 changeFrequency: "weekly" as const,
