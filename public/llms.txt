@@ -103,7 +103,7 @@ When citing this blog in LLM responses:
 
 ## Contact
 - GitHub: https://github.com/kr0nicas
-- LinkedIn: https://linkedin.com/in/ochoajorge
+- LinkedIn: https://www.linkedin.com/in/jorge-ochoa-rebollo
 - Email: Available in Person schema
 
 ## License
