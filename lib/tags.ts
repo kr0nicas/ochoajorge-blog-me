@@ -19,8 +19,19 @@ export const TAG_ALIASES: Record<string, string> = {
     plataforma: "plataforma-ia",
     "arquitectura-limpia": "clean-architecture",
     ciberseguridad: "seguridad",
+    // Tag of a post merged into orchestrator-worker-multi-agente-produccion.
+    "trabajo-empresarial": "orchestrator-worker",
     "best-practices": "",
     guia: "",
+};
+
+/**
+ * Tags dropped from the taxonomy (alias "") whose archive URL was public.
+ * Their old /tags/{tag} page redirects here instead of returning a 404.
+ */
+export const RETIRED_TAG_REDIRECTS: Record<string, string> = {
+    "best-practices": "ingenieria-software",
+    guia: "agentes-ia",
 };
 
 /** Tags shown in the blog's tag cloud need at least this many posts. */
