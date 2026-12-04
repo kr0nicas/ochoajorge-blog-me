@@ -240,7 +240,7 @@ export function codeLineCount(source: string): number {
 }
 
 const WORDS_PER_MINUTE = { es: 200, en: 230 } as const;
-const CODE_LINES_PER_MINUTE = 30;
+const CODE_LINES_PER_MINUTE = 80; // readers skim code: ~0.75 s per line
 
 /**
  * Reading time that reflects what a reader actually does: prose at a
