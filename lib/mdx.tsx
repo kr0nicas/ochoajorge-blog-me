@@ -6,7 +6,7 @@ import rehypeHighlight from "rehype-highlight";
 import type { ReactElement } from "react";
 import { FileTree } from "@/components/mdx/FileTree";
 import { Terminal } from "@/components/mdx/Terminal";
-import { rehypeCodeMeta } from "@/lib/rehype-code-meta";
+import { rehypeCodeMeta, rehypeCodeLines } from "@/lib/rehype-code-meta";
 import {
     Callout,
     ComparisonTable,
@@ -52,6 +52,7 @@ export async function compileMDXContent(source: string): Promise<MDXResult> {
                     [rehypeAutolinkHeadings, { behavior: "wrap", properties: { className: ["anchor"] } }],
                     rehypeCodeMeta,
                     rehypeHighlight,
+                    rehypeCodeLines,
                 ],
             },
         },

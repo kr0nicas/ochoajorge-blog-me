@@ -52,7 +52,8 @@ export function Terminal({
                     <span>{copied ? "ok" : "copy"}</span>
                 </button>
             </div>
-            <pre ref={preRef} {...rest}>
+            {/* tabIndex: wide code scrolls horizontally, so keyboard users must be able to focus it */}
+            <pre ref={preRef} tabIndex={0} aria-label={title ?? language ?? undefined} {...rest}>
                 {children}
             </pre>
         </figure>
