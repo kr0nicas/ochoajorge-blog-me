@@ -28,7 +28,7 @@ export function Footer({ lang }: FooterProps) {
             icon: Twitter,
         },
         {
-            href: "feed.xml",
+            href: `/${lang}/feed.xml`,
             label: "RSS Feed",
             icon: Rss,
         },

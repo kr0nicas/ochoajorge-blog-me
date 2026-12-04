@@ -22,6 +22,14 @@ export async function subscribeToNewsletter(
     const lang = formData.get("lang")?.toString() ?? "es";
     const isSpanish = lang === "es";
 
+    // Honeypot: people never see the "website" field; bots fill it. Pretend success.
+    if (formData.get("website")?.toString()) {
+        return {
+            success: true,
+            message: isSpanish ? "¡Suscrito!" : "Subscribed!",
+        };
+    }
+
     // Validation
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return {

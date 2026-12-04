@@ -14,7 +14,7 @@ import { Comments } from "@/components/blog/Comments";
 import { ReferencePanel } from "@/components/blog/ReferencePanel";
 import { CitationButton } from "@/components/blog/CitationButton";
 import { ShareButton } from "@/components/blog/ShareButton";
-import { NewsletterForm } from "@/components/shared/NewsletterForm";
+import { PostSubscribe } from "@/components/blog/PostSubscribe";
 import { Github } from "lucide-react";
 import { slugify } from "@/lib/utils";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -61,7 +61,10 @@ export async function generateMetadata({
         alternates: {
             canonical: metadataCanonical,
             // Markdown version for LLMs and readers (lib/llms.ts)
-            types: { "text/markdown": `${siteConfig.url}/${lang}/blog/${post.slug}.md` },
+            types: {
+                "text/markdown": `${siteConfig.url}/${lang}/blog/${post.slug}.md`,
+                "application/rss+xml": `${siteConfig.url}/${lang}/feed.xml`,
+            },
         },
         openGraph: {
             title: ogTitle,
@@ -173,23 +176,8 @@ export default async function PostPage({ params }: PostPageProps) {
                             {/* Related Posts */}
                             <RelatedPosts currentPost={post} lang={lang} />
 
-                            {/* Newsletter — compact */}
-                            <section className="mt-16 rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-6">
-                                <p className="mb-1 font-mono text-sm text-[var(--brand)]">
-                                    {"// newsletter"}
-                                </p>
-                                <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
-                                    {isSpanish
-                                        ? "¿Te sirvió este artículo?"
-                                        : "Was this article useful?"}
-                                </h2>
-                                <p className="mt-1 mb-4 text-sm text-[var(--text-secondary)]">
-                                    {isSpanish
-                                        ? "Recibe los siguientes en tu inbox. Sin spam, cancela cuando quieras."
-                                        : "Get the next ones in your inbox. No spam, unsubscribe anytime."}
-                                </p>
-                                <NewsletterForm lang={lang} variant="compact" />
-                            </section>
+                            {/* Newsletter (one field) + visible RSS */}
+                            <PostSubscribe lang={lang} type={post.type} />
 
                             {/* Discussion */}
                             <Comments lang={lang} />

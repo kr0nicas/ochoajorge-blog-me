@@ -16,7 +16,8 @@
     "check:host": "node scripts/check-canonical-host.mjs",
     "test:e2e": "node scripts/e2e-check.mjs",
     "test:images": "node scripts/post-images.test.mjs",
-    "prepare": "husky"
+    "prepare": "husky",
+    "newsletter:draft": "node scripts/newsletter-draft.mjs"
   },
   "lint-staged": {
     "*.{ts,tsx}": [
