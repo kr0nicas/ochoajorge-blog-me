@@ -24,6 +24,13 @@ export function PillarsIndex({ lang }: PillarsIndexProps) {
                     : "Four sections, four real problems. Pick yours."}
             </p>
 
+            <Link
+                href={`/${lang}/${isSpanish ? "empieza-aqui" : "start-here"}`}
+                className="mt-6 inline-flex items-center gap-2 font-mono text-sm text-[var(--brand)] no-underline hover:opacity-80"
+            >
+                {isSpanish ? "// ¿vienes de cero? empieza aquí →" : "// new here? start here →"}
+            </Link>
+
             <div className="mt-10 grid gap-5 sm:grid-cols-2">
                 {PILLAR_IDS.map((id) => {
                     const pillar = PILLARS[id];

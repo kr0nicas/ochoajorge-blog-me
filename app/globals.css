@@ -338,6 +338,39 @@ h1, h2, h3 {
   color: inherit;
 }
 
+/* Lines: ```ts {2,4-6} highlights, ```ts showLineNumbers numbers them
+   (lib/rehype-code-meta.ts). Numbers are CSS-generated, so copy skips them. */
+.terminal pre code .code-line {
+  display: inline-block;
+  min-width: 100%;
+}
+
+.terminal pre:has([data-highlighted]) code .code-line {
+  padding: 0 1.125rem;
+  margin: 0 -1.125rem;
+  border-left: 3px solid transparent;
+}
+
+.terminal pre code .code-line[data-highlighted] {
+  background: rgba(107, 140, 255, 0.14);
+  border-left-color: #6b8cff;
+}
+
+.terminal pre[data-line-numbers] code {
+  counter-reset: code-line;
+}
+
+.terminal pre[data-line-numbers] code .code-line::before {
+  counter-increment: code-line;
+  content: counter(code-line);
+  display: inline-block;
+  width: 2.25ch;
+  margin-right: 1.25ch;
+  text-align: right;
+  color: #8a8a90;
+  user-select: none;
+}
+
 /* ─── Syntax highlighting (highlight.js) sobre #0f0f10 ───────── */
 /* Paleta alineada a la identidad: azul / naranja / verde */
 .hljs {
