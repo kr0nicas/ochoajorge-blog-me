@@ -101,6 +101,7 @@ series:
 | Renamed or merged posts | `config/post-redirects.json` (308 from old slug) |
 | Code fences (title, line highlight, numbers) | `lib/rehype-code-meta.ts` — ` ```ts title="x.ts" {2,4-6} showLineNumbers ` |
 | "Empieza aquí" reading paths | `lib/start-here.ts` (3-5 slugs per pillar, with the why) |
+| Search (BM25 + embeddings) and related posts | `lib/search.ts`, `lib/semantic-search.ts` (`GEMINI_API_KEY` enables embeddings) |
 | LLM views (llms.txt, /slug.md) | `lib/llms.ts`, `lib/post-markdown.ts` |
 | schema.org graph (JSON-LD) | `lib/structured-data.ts` |
 | Social copy (LinkedIn, X) | `content/social/{lang}/` |
