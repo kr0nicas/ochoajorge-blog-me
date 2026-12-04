@@ -46,7 +46,7 @@ series:
 **Reglas de series:**
 - El campo `series.name` debe ser **idéntico** en todos los posts de la misma serie (sensible a mayúsculas)
 - Los posts de la serie se ordenan automáticamente por `series.part`
-- La serie aparece en `SeriesBanner` dentro del post y en `RelatedPosts`
+- La serie aparece como línea compacta (`SeriesNav`) arriba del post, índice plegado (`SeriesIndex`) al final y en `RelatedPosts`. Agrega el slug al bloque temático que corresponda en `lib/series.ts` (si no, cae en "Nuevas entregas")
 
 ---
 
@@ -304,7 +304,8 @@ components/
     TableOfContents.tsx   ← ToC sticky con IntersectionObserver activo
     ReadingProgress.tsx   ← Barra de progreso de lectura
     ReaderMode.tsx        ← Toggle modo lector (Esc para salir)
-    SeriesBanner.tsx      ← Banner de serie dentro de post
+    SeriesNav.tsx         ← Línea "Parte N de M" arriba del post
+    SeriesIndex.tsx       ← Índice plegado de la serie al final del post
     Search.tsx            ← Búsqueda con modal
     Comments.tsx          ← Giscus
   mdx/
