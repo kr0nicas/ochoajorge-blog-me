@@ -211,6 +211,10 @@ const typeLine = postType ? `type: "${postType}" # bitacora | radar\n` : "";
 const template = `---
 title: "${title}"
 description: "Write a 150-160 character summary for SEO and social preview."
+keyPoints: # 3 takeaways shown above the post: one sentence each, under 180 chars, author's voice
+  - "First takeaway."
+  - "Second takeaway."
+  - "Third takeaway."
 date: "${date}" # publish date; a future date schedules the post (needs draft: false)
 tags: ${tags}
 pillar: "construir-con-ia" # one of: construir-con-ia | agentes-en-produccion | arquitectura | seguridad

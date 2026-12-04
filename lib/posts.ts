@@ -1,11 +1,11 @@
 import fs from "fs";
 import path from "path";
 import matter from "gray-matter";
-import readingTime from "reading-time";
 import type { Post, PostWithContent } from "./types";
 import { isPillarId, type PillarId } from "./pillars";
 import { isEditorialLineId, type EditorialLineId } from "./editorial-lines";
 import { normalizeTags } from "./tags";
+import { computeReadingStats } from "./post-markdown";
 
 const BASE_POSTS_DIR = path.join(process.cwd(), "content/posts");
 
@@ -33,6 +33,13 @@ export function isScheduled(date: unknown, now: Date = new Date()): boolean {
     return iso.slice(0, 10) > todayInPublishTimezone(now);
 }
 
+
+/** Normalize a YAML date (Date object or string) to "YYYY-MM-DD". */
+function toIsoDate(value: unknown): string | undefined {
+    if (value instanceof Date) return value.toISOString().slice(0, 10);
+    if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10);
+    return undefined;
+}
 
 /**
  * Get all post slugs for a specific locale.
@@ -72,7 +79,11 @@ export function getPostBySlug(slug: string, locale: string = "es"): PostWithCont
 
     if (process.env.NODE_ENV === "production" && (data.draft || isScheduled(data.date))) return null;
 
-    const stats = readingTime(content);
+    const lang = locale === "en" ? "en" : "es";
+    const stats = computeReadingStats(content, lang);
+    const keyPoints = Array.isArray(data.keyPoints)
+        ? data.keyPoints.map((point: unknown) => String(point ?? "").trim()).filter(Boolean)
+        : undefined;
 
     return {
         slug,
@@ -84,9 +95,12 @@ export function getPostBySlug(slug: string, locale: string = "es"): PostWithCont
         pillar: isPillarId(data.pillar) ? data.pillar : undefined,
         type: isEditorialLineId(data.type) ? data.type : undefined,
         coverImage: data.coverImage,
-        readingTime: Math.ceil(stats.minutes),
+        readingTime: stats.minutes,
+        wordCount: stats.words,
+        keyPoints: keyPoints?.length ? keyPoints : undefined,
+        updated: toIsoDate(data.updated),
         content,
-        lang: locale as "es" | "en",
+        lang,
         featured: data.featured ?? false,
         series: data.series ? {
             name: data.series.name,
