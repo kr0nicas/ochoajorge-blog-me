@@ -28,6 +28,19 @@ const nextConfig: NextConfig = {
         }))
     );
   },
+  // Markdown version of each post for LLMs and readers: /es/blog/<slug>.md
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: "/:lang(es|en)/blog/:slug([^/]+)\\.md",
+          destination: "/api/markdown/:lang/:slug",
+        },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
   typescript: {
     ignoreBuildErrors: false,
   },
