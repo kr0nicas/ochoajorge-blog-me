@@ -47,6 +47,7 @@ export function Header({ lang }: HeaderProps) {
                     {/* Logo */}
                     <Link
                         href={`/${lang}`}
+                        aria-label="Jorge Ochoa"
                         className="group flex items-center gap-2.5 font-display font-semibold text-[var(--text-primary)] transition-opacity hover:opacity-90"
                     >
                         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--brand)]">

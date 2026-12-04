@@ -6,7 +6,8 @@ import { siteConfig, type MetadataOverride } from "@/lib/utils";
 import { PostHeader } from "@/components/blog/PostHeader";
 import { ReadingProgress } from "@/components/blog/ReadingProgress";
 import { TableOfContents } from "@/components/blog/TableOfContents";
-import { SeriesBanner } from "@/components/blog/SeriesBanner";
+import { SeriesNav } from "@/components/blog/SeriesNav";
+import { SeriesIndex } from "@/components/blog/SeriesIndex";
 import { RelatedPosts } from "@/components/blog/RelatedPosts";
 import { ReaderMode } from "@/components/blog/ReaderMode";
 import { Comments } from "@/components/blog/Comments";
@@ -167,6 +168,14 @@ export default async function PostPage({ params }: PostPageProps) {
                         <div className="mx-auto max-w-3xl">
                             <PostHeader post={post} lang={lang} />
 
+                            {post.series && (
+                                <SeriesNav
+                                    seriesName={post.series.name}
+                                    currentSlug={post.slug}
+                                    lang={lang}
+                                />
+                            )}
+
                             <div className="xl:hidden" data-reader-hide>
                                 <TableOfContents lang={lang} variant="mobile" />
                             </div>
@@ -176,16 +185,16 @@ export default async function PostPage({ params }: PostPageProps) {
                                 id="article-content"
                                 className="prose-blog prose max-w-none"
                             >
-                                {post.series && (
-                                    <SeriesBanner
-                                        series={post.series}
-                                        currentSlug={post.slug}
-                                        lang={lang}
-                                    />
-                                )}
-
                                 {content}
-                           </div>
+                            </div>
+
+                            {post.series && (
+                                <SeriesIndex
+                                    seriesName={post.series.name}
+                                    currentSlug={post.slug}
+                                    lang={lang}
+                                />
+                            )}
 
                             <ReferencePanel
                                 lang={lang as "es" | "en"}
