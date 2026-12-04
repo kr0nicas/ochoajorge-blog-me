@@ -61,6 +61,7 @@ export const siteConfig = {
         github: "https://github.com/kr0nicas",
         linkedin: "https://www.linkedin.com/in/jorge-ochoa-rebollo",
         bluesky: "https://bsky.app/profile/kr0nicas.bsky.social",
+        photo: "https://6pxof7rpjdk6gkca.public.blob.vercel-storage.com/foto-perfil-blog.webp",
     },
     keywords: [
         "technology architecture",
