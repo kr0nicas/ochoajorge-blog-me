@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Layers } from "lucide-react";
 import { getPostsBySeries, getAllSeries } from "@/lib/posts";
@@ -56,7 +56,12 @@ export default async function SeriesPage({ params }: SeriesPageProps) {
     const { slug, lang } = await params;
     const seriesName = findSeries(slug, lang);
 
-    if (!seriesName) notFound();
+    if (!seriesName) {
+        // A series that only exists in the other language: 308 there, not 404.
+        const other = lang === "en" ? "es" : "en";
+        if (findSeries(slug, other)) permanentRedirect(`/${other}/series/${slug}`);
+        notFound();
+    }
 
     const isSpanish = lang === "es";
     const posts = getPostsBySeries(seriesName, lang);
