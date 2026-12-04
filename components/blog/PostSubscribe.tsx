@@ -35,12 +35,12 @@ export function PostSubscribe({ lang, type }: PostSubscribeProps) {
                     {isSpanish ? "¿Prefieres RSS?" : "Prefer RSS?"}
                 </span>
                 <a href={`/${lang}/feed.xml`} className={linkClass}>
-                    <Rss className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Rss className="h-4 w-4" aria-hidden="true" />
                     {isSpanish ? "Todo el blog" : "Whole blog"}
                 </a>
                 {line && (
                     <a href={`/${lang}/${line.route}/feed.xml`} className={linkClass}>
-                        <Rss className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Rss className="h-4 w-4" aria-hidden="true" />
                         {isSpanish ? `Solo ${line.name.es}` : `${line.name.en} only`}
                     </a>
                 )}

@@ -20,6 +20,18 @@ import { cn } from "@/lib/utils";
    />
    ══════════════════════════════════════════════════════════════ */
 
+/** Accepts the JSON object form or a bare code string; tabs always get a name. */
+function parseSide(value: string | undefined, fallbackLabel: string): { label: string; code: string } {
+    if (!value) return { label: fallbackLabel, code: "" };
+    try {
+        const parsed = JSON.parse(value) as { label?: string; code?: string };
+        if (parsed && typeof parsed === "object") return { label: parsed.label || fallbackLabel, code: parsed.code ?? "" };
+    } catch {
+        // Not JSON: the prop is the code itself.
+    }
+    return { label: fallbackLabel, code: value };
+}
+
 export function CodeComparison({
     before,
     after,
@@ -31,8 +43,8 @@ export function CodeComparison({
     const [copied, setCopied] = useState(false);
 
     // Parse JSON strings
-    const beforeObj = before ? JSON.parse(before) : { label: "", code: "" };
-    const afterObj = after ? JSON.parse(after) : { label: "", code: "" };
+    const beforeObj = parseSide(before, "Antes");
+    const afterObj = parseSide(after, "Después");
     const currentCode = tab === "before" ? beforeObj.code : afterObj.code;
 
     const copy = () => {

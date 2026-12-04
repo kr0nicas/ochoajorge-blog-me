@@ -715,3 +715,161 @@ html[lang="en"] body.reader-mode::after {
     display: none;
   }
 }
+
+/* ─── Diagram: SVG a mano en posts (components/diagrams) ─────────
+   Azul = núcleo estable, naranja = punto crítico. El naranja solo
+   va en trazos y rellenos; el texto usa los colores de texto (AA). */
+.dg-figure {
+  margin: 2rem 0;
+}
+.dg-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--bg-base);
+  padding: 1rem;
+}
+.dg-scroll:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.dg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 auto;
+  font-family: var(--font-sans);
+}
+.dg-caption {
+  margin-top: 0.6rem;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+  text-align: center;
+}
+.dg-box rect {
+  fill: var(--bg-surface);
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+.dg-box--brand rect {
+  fill: color-mix(in srgb, var(--brand) 9%, var(--bg-base));
+  stroke: var(--brand);
+}
+.dg-box--accent rect {
+  fill: color-mix(in srgb, var(--accent) 10%, var(--bg-base));
+  stroke: var(--accent);
+}
+.dg-box--muted rect {
+  fill: transparent;
+  stroke-dasharray: 4 4;
+}
+.dg-title {
+  fill: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+.dg-title--small {
+  font-size: 12.5px;
+}
+.dg-sub {
+  fill: var(--text-secondary);
+  font-size: 12px;
+}
+.dg-mono {
+  fill: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+.dg-mono--strong {
+  fill: var(--text-primary);
+}
+.dg-label {
+  fill: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+.dg-label--on-bar {
+  fill: #ffffff;
+  font-weight: 600;
+}
+.dark .dg-label--on-bar {
+  fill: #0a0a0a;
+}
+.dg-caps {
+  fill: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.dg-caps--brand {
+  fill: var(--brand-light);
+}
+.dg-arrow path {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+}
+.dg-arrow--brand path {
+  stroke: var(--brand);
+}
+.dg-arrow--accent path {
+  stroke: var(--accent);
+}
+.dg-head {
+  fill: var(--text-muted);
+}
+.dg-head--brand {
+  fill: var(--brand);
+}
+.dg-head--accent {
+  fill: var(--accent);
+}
+.dg-hex,
+.dg-core {
+  fill: rgba(var(--brand-rgb), 0.06);
+  stroke: var(--brand);
+  stroke-width: 2;
+}
+.dg-zone--accent {
+  fill: rgba(var(--accent-rgb), 0.05);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+.dg-ring {
+  fill: transparent;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.dg-ring--0 { stroke-opacity: 1; }
+.dg-ring--1 { stroke-opacity: 0.8; }
+.dg-ring--2 { stroke-opacity: 0.65; }
+.dg-ring--3 { stroke-opacity: 0.5; }
+.dg-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.dg-bar--brand { fill: var(--brand); }
+.dg-bar--neutral { fill: var(--text-muted); }
+.dg-bar--accent { fill: var(--accent); }
+
+/* ─── CoverArt: arte de tarjeta sin título (estilo OG) ─────────── */
+.cover-art {
+  background-color: #0c0c0d;
+  background-image:
+    radial-gradient(circle at 85% 0%, var(--cover-glow), transparent 55%),
+    linear-gradient(rgba(107, 140, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(107, 140, 255, 0.08) 1px, transparent 1px);
+  background-size: 100% 100%, 28px 28px, 28px 28px;
+}
+.cover-art--blue {
+  --cover-glow: rgba(13, 64, 245, 0.5);
+  --cover-kicker: #ff7857;
+}
+.cover-art--orange {
+  --cover-glow: rgba(255, 92, 57, 0.42);
+  --cover-kicker: #8aa4ff;
+}

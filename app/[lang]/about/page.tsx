@@ -4,13 +4,11 @@ import Link from "next/link";
 import {
     ArrowRight,
     Briefcase,
-    Github,
     GraduationCap,
-    Linkedin,
     Mail,
     MapPin,
-    Twitter,
 } from "lucide-react";
+import { GitHubIcon, LinkedInIcon, XIcon } from "@/components/icons/BrandIcons";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { getPostBySlug } from "@/lib/posts";
 import { PILLARS } from "@/lib/pillars";
@@ -357,7 +355,7 @@ export default async function AboutPage({ params }: { params: Promise<{ lang: st
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-5 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--brand)]"
                     >
-                        <Linkedin className="h-4 w-4" />
+                        <LinkedInIcon className="h-4 w-4" />
                         {t.linkedinCta}
                     </a>
                 </div>
@@ -447,7 +445,7 @@ export default async function AboutPage({ params }: { params: Promise<{ lang: st
                     {/* ── Experience ──────────────────────────────── */}
                     <section aria-labelledby="exp-title" className="mt-16">
                         <h2 id="exp-title" className="mb-8 flex items-center gap-3 font-display text-2xl font-bold text-[var(--text-primary)]">
-                            <Briefcase className="h-6 w-6 text-[var(--brand-light)]" />
+                            <Briefcase className="h-5 w-5 text-[var(--brand-light)]" />
                             {t.experienceTitle}
                         </h2>
                         <div className="space-y-10">
@@ -471,7 +469,7 @@ export default async function AboutPage({ params }: { params: Promise<{ lang: st
                     {/* ── Education ───────────────────────────────── */}
                     <section aria-labelledby="edu-title" className="mt-16">
                         <h2 id="edu-title" className="mb-8 flex items-center gap-3 font-display text-2xl font-bold text-[var(--text-primary)]">
-                            <GraduationCap className="h-6 w-6 text-[var(--brand-light)]" />
+                            <GraduationCap className="h-5 w-5 text-[var(--brand-light)]" />
                             {t.educationTitle}
                         </h2>
                         <div className="space-y-6">
@@ -500,7 +498,7 @@ export default async function AboutPage({ params }: { params: Promise<{ lang: st
                             <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-[var(--brand)] to-[var(--accent)]">
                                 <span className="font-display text-5xl font-bold text-white/20">JO</span>
                                 <Image
-                                    src="https://6pxof7rpjdk6gkca.public.blob.vercel-storage.com/foto-perfil-blog.webp"
+                                    src={siteConfig.author.photo}
                                     alt="Jorge Ochoa"
                                     fill
                                     className="object-cover opacity-60 mix-blend-overlay"
@@ -519,17 +517,17 @@ export default async function AboutPage({ params }: { params: Promise<{ lang: st
                                 <a href={`mailto:${CONTACT_EMAIL}`} className={linkCard}>
                                     <Mail className="h-4 w-4" />
                                     {CONTACT_EMAIL}
-                                    <ArrowRight className="ml-auto h-3 w-3 opacity-40" />
+                                    <ArrowRight className="ml-auto h-4 w-4 opacity-40" />
                                 </a>
                                 <a href={siteConfig.author.linkedin} target="_blank" rel="noopener noreferrer" className={linkCard}>
-                                    <Linkedin className="h-4 w-4" />
+                                    <LinkedInIcon className="h-4 w-4" />
                                     LinkedIn
-                                    <ArrowRight className="ml-auto h-3 w-3 opacity-40" />
+                                    <ArrowRight className="ml-auto h-4 w-4 opacity-40" />
                                 </a>
                                 <a href={siteConfig.author.github} target="_blank" rel="noopener noreferrer" className={linkCard}>
-                                    <Github className="h-4 w-4" />
+                                    <GitHubIcon className="h-4 w-4" />
                                     GitHub
-                                    <ArrowRight className="ml-auto h-3 w-3 opacity-40" />
+                                    <ArrowRight className="ml-auto h-4 w-4 opacity-40" />
                                 </a>
                                 <a
                                     href={`https://x.com/${siteConfig.author.twitter.replace("@", "")}`}
@@ -537,8 +535,8 @@ export default async function AboutPage({ params }: { params: Promise<{ lang: st
                                     rel="noopener noreferrer"
                                     className={linkCard}
                                 >
-                                    <Twitter className="h-4 w-4" />X
-                                    <ArrowRight className="ml-auto h-3 w-3 opacity-40" />
+                                    <XIcon className="h-4 w-4" />X
+                                    <ArrowRight className="ml-auto h-4 w-4 opacity-40" />
                                 </a>
                             </div>
                         </div>

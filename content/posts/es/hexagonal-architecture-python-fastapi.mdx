@@ -31,16 +31,7 @@ Alistair Cockburn la nombró en 2005. La idea es simple:
 
 El hexágono es solo una metáfora visual. Lo que importa es la **regla de dependencia**: los adaptadores dependen de los puertos, nunca al revés.
 
-```
-           ┌─────────────────────────┐
-HTTP ──────►  Puerto (Entrada)       │
-           │                         │
-           │    Núcleo de Aplicación │
-           │    (Python Puro)        │
-           │                         │
-           │  Puerto (Salida) ◄── DB │
-           └─────────────────────────┘
-```
+<Diagram id="hexagonal-ports" />
 
 ## Un Ejemplo Real con FastAPI
 

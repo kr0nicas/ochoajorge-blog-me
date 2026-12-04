@@ -1,4 +1,5 @@
 import { Children, cloneElement, isValidElement, type ReactElement } from "react";
+import { CircleCheck, Info, Lightbulb, OctagonAlert, Sparkles, TriangleAlert, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /* ══════════════════════════════════════════════════════════════
@@ -12,44 +13,44 @@ import { cn } from "@/lib/utils";
 
 type CalloutType = "note" | "tip" | "warning" | "danger" | "success" | "info";
 
-const calloutConfig: Record<CalloutType, { icon: string; label: string; bg: string; border: string; text: string }> = {
+const calloutConfig: Record<CalloutType, { icon: LucideIcon; label: string; bg: string; border: string; text: string }> = {
     note: {
-        icon: "💡",
+        icon: Lightbulb,
         label: "Nota",
         bg: "rgba(var(--brand-rgb), 0.07)",
         border: "rgba(var(--brand-rgb), 0.25)",
         text: "var(--brand-light)",
     },
     info: {
-        icon: "ℹ️",
+        icon: Info,
         label: "Información",
         bg: "rgba(59, 130, 246, 0.07)",
         border: "rgba(59, 130, 246, 0.25)",
         text: "var(--callout-info)",
     },
     tip: {
-        icon: "✨",
+        icon: Sparkles,
         label: "Tip",
         bg: "rgba(16, 185, 129, 0.07)",
         border: "rgba(16, 185, 129, 0.25)",
         text: "var(--callout-tip)",
     },
     warning: {
-        icon: "⚠️",
+        icon: TriangleAlert,
         label: "Atención",
         bg: "rgba(245, 158, 11, 0.07)",
         border: "rgba(245, 158, 11, 0.25)",
         text: "var(--callout-warning)",
     },
     danger: {
-        icon: "🚨",
+        icon: OctagonAlert,
         label: "Peligro",
         bg: "rgba(239, 68, 68, 0.07)",
         border: "rgba(239, 68, 68, 0.25)",
         text: "var(--callout-danger)",
     },
     success: {
-        icon: "✅",
+        icon: CircleCheck,
         label: "Excelente",
         bg: "rgba(34, 197, 94, 0.07)",
         border: "rgba(34, 197, 94, 0.25)",
@@ -67,6 +68,7 @@ export function Callout({
     children: React.ReactNode;
 }) {
     const config = calloutConfig[type];
+    const Icon = config.icon;
 
     return (
         <div
@@ -77,7 +79,7 @@ export function Callout({
             }}
         >
             <div className="mb-2 flex items-center gap-2 font-semibold" style={{ color: config.text }}>
-                <span>{config.icon}</span>
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{title ?? config.label}</span>
             </div>
             <div className="text-[var(--text-secondary)]">{children}</div>

@@ -105,12 +105,12 @@ function TreeNodeView({ node }: { node: TreeNode }) {
                 {/* Icon */}
                 {node.isDir ? (
                     open && hasChildren ? (
-                        <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[var(--brand-light)]" />
+                        <FolderOpen className="h-4 w-4 shrink-0 text-[var(--brand-light)]" />
                     ) : (
-                        <Folder className="h-3.5 w-3.5 shrink-0 text-[var(--brand-light)]" />
+                        <Folder className="h-4 w-4 shrink-0 text-[var(--brand-light)]" />
                     )
                 ) : (
-                    <File className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+                    <File className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
                 )}
 
                 {/* Name */}

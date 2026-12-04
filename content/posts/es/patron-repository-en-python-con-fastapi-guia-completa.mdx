@@ -67,28 +67,7 @@ El patrón Repository introduce una capa de abstracción entre tu dominio de neg
 
 **Infraestructura intercambiable**: Cambiar de PostgreSQL a MySQL, MongoDB, o incluso Redis, no afecta tu lógica de negocio.
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                    Service Layer                         │
-│              (use cases, business logic)                 │
-└────────────────────┬────────────────────────────────────┘
-                     │ depende de
-                     ▼
-┌─────────────────────────────────────────────────────────┐
-│              Repository Interface (Domain)              │
-│         abstract UserRepository:                         │
-│           async def get_by_id(id) -> User               │
-│           async def create(user) -> User                │
-│           async def update(user) -> User                │
-└────────────────────┬────────────────────────────────────┘
-                     │ implementado por
-        ┌────────────┴────────────┐
-        ▼                         ▼
-┌──────────────────┐    ┌──────────────────┐
-│  SQLRepository   │    │  MongoRepository │
-│  (PostgreSQL)    │    │  (MongoDB)       │
-└──────────────────┘    └──────────────────┘
-```
+<Diagram id="repository-layers" />
 
 ## Implementación Completa
 
