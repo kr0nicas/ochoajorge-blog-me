@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { siteConfig } from "@/lib/utils";
 
 export const OG_SIZE = { width: 1200, height: 630 };
 
@@ -40,7 +41,9 @@ export async function renderOgImage({ title, pillar, readingTime, hue: hueOverri
     let coverSrc: string | null = null;
     if (coverUrl) {
         try {
-            const res = await fetch(coverUrl, { signal: AbortSignal.timeout(5000) });
+            // Site-relative covers (/og-images/...) resolve against the public site URL
+            const absoluteCoverUrl = new URL(coverUrl, siteConfig.url).toString();
+            const res = await fetch(absoluteCoverUrl, { signal: AbortSignal.timeout(5000) });
             const type = res.headers.get("content-type") ?? "";
             const MAX_COVER_BYTES = 3 * 1024 * 1024;
             const declaredLength = Number(res.headers.get("content-length") ?? 0);
