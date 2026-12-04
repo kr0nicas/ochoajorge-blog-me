@@ -1,6 +1,10 @@
 ---
 title: "When the Agent Breaks Everything: A Postmortem"
 description: "Real incident postmortem: an AI agent introduced a circular dependency that saturated production. How I detected it, stopped it, and prevented recurrence."
+keyPoints:
+  - "A real postmortem: an agent introduced a circular dependency that saturated production."
+  - "Governance has to be enforced in the flow; a document the agent reads is not enough."
+  - "Correlate alerts with agent workflows and link each postmortem to the prompt that caused it."
 date: "2026-03-13"
 pillar: "construir-con-ia"
 tags: ["agentes-ia", "arquitectura"]

@@ -1,6 +1,10 @@
 ---
 title: "Duolingo: Plataforma de Agentes Lista para Produccion en 10 Minutos"
 description: "Duolingo construyó una plataforma de agentes donde defines el agente una vez y Temporal maneja ejecución, observabilidad y evaluación automáticamente."
+keyPoints:
+  - "Duolingo separa la definición del agente de su ejecución: cada agente nuevo hereda toda la infraestructura."
+  - "Temporal persiste estado, reintenta y da observabilidad; cada tool call de MCP corre como activity."
+  - "Evals deterministas como base y un LLM Gateway para costo y proveedores: de semanas a 10 minutos."
 date: "2026-09-10"
 tags: ["plataforma-ia", "agentes-ia", "temporal", "observabilidad", "evaluacion"]
 pillar: "arquitectura"

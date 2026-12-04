@@ -120,6 +120,23 @@ for (const locale of targetLocales) {
             errors++;
         }
 
+        // keyPoints: the 3 takeaways shown above the post and served to LLMs.
+        if (!Array.isArray(data.keyPoints) || data.keyPoints.length === 0) {
+            console.error(`Error: ${locale}/${file} is published without "keyPoints" (3 takeaways).`);
+            errors++;
+        } else {
+            if (data.keyPoints.length !== 3) {
+                console.warn(`Warning: ${locale}/${file} has ${data.keyPoints.length} keyPoints (ideal: 3).`);
+                warnings++;
+            }
+            for (const point of data.keyPoints) {
+                if (typeof point !== "string" || point.length > 180) {
+                    console.warn(`Warning: ${locale}/${file} has a keyPoint over 180 chars or not a string.`);
+                    warnings++;
+                }
+            }
+        }
+
         if (!data.ogImage && !data.coverImage) {
             // Drafts are skipped above, so this is a published post: it must ship a cover.
             console.error(`Error: ${locale}/${file} is published without coverImage (run npm run post:images).`);

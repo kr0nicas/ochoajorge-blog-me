@@ -17,7 +17,8 @@ import { ShareButton } from "@/components/blog/ShareButton";
 import { NewsletterForm } from "@/components/shared/NewsletterForm";
 import { Github } from "lucide-react";
 import { slugify } from "@/lib/utils";
-import { BlogPostingJsonLd, PersonJsonLd, OrganizationJsonLd } from "@/components/seo/JsonLd";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { postGraph } from "@/lib/structured-data";
 
 interface PostPageProps {
     params: Promise<{ slug: string; lang: string }>;
@@ -59,6 +60,8 @@ export async function generateMetadata({
         description: metadataDescription,
         alternates: {
             canonical: metadataCanonical,
+            // Markdown version for LLMs and readers (lib/llms.ts)
+            types: { "text/markdown": `${siteConfig.url}/${lang}/blog/${post.slug}.md` },
         },
         openGraph: {
             title: ogTitle,
@@ -113,45 +116,8 @@ export default async function PostPage({ params }: PostPageProps) {
 
     return (
         <>
-            {/* JSON-LD Structured Data for AI Agents */}
-            <BlogPostingJsonLd
-                title={post.title}
-                description={post.description}
-                url={`${siteConfig.url}/${lang}/blog/${post.slug}`}
-                datePublished={post.date}
-                dateModified={post.date}
-                author={{
-                    name: siteConfig.author.name,
-                    url: siteConfig.url,
-                }}
-                image={normalizedOgImage}
-                tags={post.tags}
-                seriesName={post.series?.name}
-                seriesPart={post.series?.part}
-            />
-
-            {/* Author Person Schema */}
-            <PersonJsonLd
-                name={siteConfig.author.name}
-                url={siteConfig.url}
-                jobTitle="Specialist Technology Architect"
-                worksFor={{
-                    name: "Equifax LATAM",
-                    url: "https://www.equifax.com/latam"
-                }}
-            />
-
-            {/* Organization Schema */}
-            <OrganizationJsonLd
-                name="Jorge Ochoa"
-                url={siteConfig.url}
-                description="Personal blog about software architecture, AI systems, and clean code patterns"
-                logo={siteConfig.ogImage}
-                sameAs={[
-                    siteConfig.author.github,
-                    siteConfig.author.linkedin
-                ]}
-            />
+            {/* schema.org graph: article, breadcrumb, series, author (lib/structured-data.ts) */}
+            <JsonLd schema={postGraph(post, isSpanish ? "es" : "en", normalizedOgImage)} />
 
             {/* Reading progress bar */}
             <ReadingProgress />

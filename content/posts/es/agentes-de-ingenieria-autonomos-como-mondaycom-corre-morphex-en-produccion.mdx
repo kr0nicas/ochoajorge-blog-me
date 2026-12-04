@@ -1,6 +1,10 @@
 ---
 title: "Agentes de Ingeniería Autónomos: Cómo monday.com Corre Morphex en Producción"
 description: "Cómo monday.com corre agentes de ingeniería autónomos en producción sobre EKS: Guardrails como reviewer automático, evals y auto-merge con 19 de 20 PRs."
+keyPoints:
+  - "Un pod por sesión con KEDA escala por sesiones activas y apaga el costo cuando no hay trabajo."
+  - "Con un reviewer automático (Guardrails), el humano deja de ser el cuello de botella; 19 de 20 PRs se mergean solos."
+  - "Los evals movieron los scores más que cambiar de modelo: invierte primero en el harness de evaluación."
 date: "2026-08-13"
 pillar: "construir-con-ia"
 canonical: "https://ochoajorge.me/es/blog/agentes-de-ingenieria-autonomos-como-mondaycom-corre-morphex-en-produccion"
