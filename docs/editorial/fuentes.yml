@@ -1,0 +1,26 @@
+# Fuentes del radar semanal. Editable: agregar o quitar entradas.
+# kind: hn = Hacker News (API de Algolia); official = anuncio oficial;
+#       engineering = blog de ingeniería; community = análisis independiente.
+# Si la red de la corrida bloquea un host, el agente usa búsqueda web
+# restringida a ese dominio.
+
+hacker_news:
+  api: "https://hn.algolia.com/api/v1/search?tags=story&numericFilters=points>150,created_at_i>{since}&hitsPerPage=100"
+  min_points: 150
+  # Respaldo si la API está bloqueada: resumen diario de HN por fecha.
+  fallback: "https://zeli.app/digest/{YYYY-MM-DD}.md"
+
+sources:
+  - { name: "Anthropic", kind: official, url: "https://www.anthropic.com/news" }
+  - { name: "OpenAI", kind: official, url: "https://openai.com/news/" }
+  - { name: "Google DeepMind", kind: official, url: "https://deepmind.google/discover/blog/" }
+  - { name: "Google AI", kind: official, url: "https://blog.google/technology/ai/" }
+  - { name: "Meta AI", kind: official, url: "https://ai.meta.com/blog/" }
+  - { name: "Microsoft", kind: official, url: "https://blogs.microsoft.com/ai/" }
+  - { name: "AWS Machine Learning", kind: engineering, url: "https://aws.amazon.com/blogs/machine-learning/" }
+  - { name: "GitHub", kind: engineering, url: "https://github.blog/" }
+  - { name: "Hugging Face", kind: engineering, url: "https://huggingface.co/blog" }
+  - { name: "Stripe", kind: engineering, url: "https://stripe.com/blog/engineering" }
+  - { name: "Netflix", kind: engineering, url: "https://netflixtechblog.com/" }
+  - { name: "Shopify", kind: engineering, url: "https://shopify.engineering/" }
+  - { name: "Simon Willison", kind: community, url: "https://simonwillison.net/" }

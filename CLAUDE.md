@@ -31,6 +31,9 @@ npm run post:new -- "Post Title" [es|en]
 npm run post:new -- --type bitacora|radar "Post Title" [es|en]
 npm run seo:audit [es|en]
 npm run newsletter:draft -- <slug> [es|en]   # Resend broadcast DRAFT, never sends
+npm run radar:score -- candidates.json --out docs/radar/<week>.md   # weekly ranking
+npm run cover:new -- <slug> "<visual concept>"   # Gemini cover, needs GEMINI_API_KEY
+npm run check:style   # fails on "no es X, es Y" in changed posts
 ```
 
 ## Content Architecture
@@ -106,6 +109,7 @@ series:
 | LLM views (llms.txt, /slug.md) | `lib/llms.ts`, `lib/post-markdown.ts` |
 | schema.org graph (JSON-LD) | `lib/structured-data.ts` |
 | Social copy (LinkedIn, X) | `content/social/{lang}/` |
+| Weekly radar run (news → 3 posts → PR) | `.agent/workflows/radar_semanal.md`, `docs/editorial/`, `docs/radar/` |
 
 ## Agent Workflow
 

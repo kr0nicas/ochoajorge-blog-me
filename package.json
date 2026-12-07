@@ -17,7 +17,11 @@
     "test:e2e": "node scripts/e2e-check.mjs",
     "test:images": "node scripts/post-images.test.mjs",
     "prepare": "husky",
-    "newsletter:draft": "node scripts/newsletter-draft.mjs"
+    "newsletter:draft": "node scripts/newsletter-draft.mjs",
+    "radar:score": "node scripts/radar-score.mjs",
+    "cover:new": "node scripts/generate-cover.mjs",
+    "check:style": "node scripts/check-style.mjs",
+    "test:radar": "node scripts/radar-score.test.mjs"
   },
   "lint-staged": {
     "*.{ts,tsx}": [
