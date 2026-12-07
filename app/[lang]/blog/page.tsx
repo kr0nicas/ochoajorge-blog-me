@@ -4,6 +4,9 @@ import { Tag } from "@/components/shared/Tag";
 import { PostGrid } from "@/components/blog/PostGrid";
 import { getReactionCounts } from "@/lib/reactions";
 import { localizedAlternates } from "@/lib/utils";
+import { MIN_POSTS_PER_LISTED_TAG } from "@/lib/tags";
+import { EDITORIAL_LINES } from "@/lib/editorial-lines";
+import Link from "next/link";
 
 export async function generateMetadata({
     params,
@@ -41,6 +44,14 @@ export default async function BlogPage({
             (p.tags ?? []).map((t) => t.toLowerCase()).includes(tag.toLowerCase())
         ).length;
     }
+    // Long-tail tags (one post) stay reachable from each post, not in the cloud.
+    const listedTags = tags
+        .filter((tag) => tagCounts[tag] >= MIN_POSTS_PER_LISTED_TAG)
+        .sort((a, b) => tagCounts[b] - tagCounts[a] || a.localeCompare(b));
+    const lineCounts = {
+        bitacora: posts.filter((p) => p.type === "bitacora").length,
+        radar: posts.filter((p) => p.type === "radar").length,
+    };
 
     return (
         <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8">
@@ -60,9 +71,23 @@ export default async function BlogPage({
                 </p>
             </div>
 
-            {tags.length > 0 && (
+            <nav
+                aria-label={isSpanish ? "Líneas editoriales" : "Editorial lines"}
+                className="mb-6 flex flex-wrap gap-3"
+            >
+                {Object.values(EDITORIAL_LINES)
+                    .filter((line) => lineCounts[line.id] > 0)
+                    .map((line) => (
+                        <Link key={line.id} href={`/${lang}/${line.route}`} className="tag font-semibold">
+                            {line.name[isSpanish ? "es" : "en"]}
+                            <span className="ml-1.5 text-[var(--text-muted)]">{lineCounts[line.id]}</span>
+                        </Link>
+                    ))}
+            </nav>
+
+            {listedTags.length > 0 && (
                 <div className="mb-10 flex flex-wrap gap-2">
-                    {tags.map((tag) => (
+                    {listedTags.map((tag) => (
                         <Tag key={tag} name={tag} count={tagCounts[tag]} lang={lang} />
                     ))}
                 </div>

@@ -1,6 +1,10 @@
 ---
 title: "Innova IA: Cómo Integrar Agentes en Arquitecturas Enterprise sin Romper tu Stack"
 description: "Integra agentes IA en producción con Clean Architecture y Hexagonal. Go, Kubernetes, MCP: patrones production-ready para arquitectos y senior engineers."
+keyPoints:
+  - "Llamar al LLM directo desde el dominio rompe los tests y deja timeouts imposibles de rastrear."
+  - "Con un puerto para el orquestador de agentes, cambias de proveedor sin tocar el dominio."
+  - "MCP funciona como patrón de arquitectura: formaliza el contrato entre agentes y sistemas existentes."
 date: "2026-07-06"
 pillar: "arquitectura"
 tags: ["agentes-ia", "arquitectura", "mcp", "go", "kubernetes"]
@@ -8,7 +12,7 @@ lang: "es"
 draft: false
 series:
   name: "Arquitectura de Software Avanzada"
-  part: 9
+  part: 7
 coverImage: "/og-images/innova-ia-integrar-agentes-arquitecturas-enterprise-sin-romper-stack.jpg"
 ---
 
@@ -24,11 +28,11 @@ He visto equipos enfrentarse a este desafío de formas que van desde malas ideas
   Envolver una llamada a LLM en una función y llamarla "agente" no es una arquitectura. Es un wrapper con problemas de observabilidad, testing y escalabilidad. En producción, eso se convierte en deuda técnica que escala exponencialmente.
 </Callout>
 
-En un proyecto reciente para una fintech en LATAM, tuvimos que integrar un sistema de agentes de IA para análisis de riesgo crediticio. La arquitectura existente era sólida: Clean Architecture, hexagonal, microservicios en Go desplegados en Kubernetes. La integración de agentes amenazaba con romper años de disciplina arquitectónica.
+Tomemos un caso de referencia: integrar un sistema de agentes de IA para análisis de riesgo en una plataforma financiera. La arquitectura existente es sólida: Clean Architecture, hexagonal, microservicios en Go desplegados en Kubernetes. La integración de agentes amenaza con romper años de disciplina arquitectónica.
 
-El desafío específico era triple:
+El desafío es triple:
 
-1. **Acoplamiento arquitectónico**: Los agentes necesitaban acceder a dominios core (solicitudes de crédito, historial de pagos, scores de riesgo) sin violar los principios de Clean Architecture
+1. **Acoplamiento arquitectónico**: Los agentes necesitan acceder a dominios core (solicitudes de crédito, historial de pagos, scores de riesgo) sin violar los principios de Clean Architecture
 2. **Observabilidad**: Cómo tracingar el flujo completo desde la entrada del usuario, a través de múltiples agentes, hasta la decisión final
 3. **Escalabilidad**: Agentes de IA tienen patrones de consumo de recursos impredecibles — latencia variable, burst traffic, timeouts no determinísticos
 
@@ -40,35 +44,9 @@ La clave es entender que **los agentes IA son una nueva capa en tu arquitectura,
 
 ### La Arquitectura Hexagonal Adaptada para Agentes
 
-En arquitectura hexagonal tradicional, tienes:
+A la izquierda, las capas de una arquitectura hexagonal tradicional. A la derecha, el mismo patrón extendido para integrar agentes IA:
 
-```
-┌─────────────────────────────────────────┐
-│     Adaptadores de Entrada (HTTP)       │
-├─────────────────────────────────────────┤
-│          Aplicación (Use Cases)         │
-├─────────────────────────────────────────┤
-│        Dominio Core (Entities)          │
-├─────────────────────────────────────────┤
-│    Adaptadores de Salida (DB, APIs)     │
-└─────────────────────────────────────────┘
-```
-
-Para integrar agentes IA, extendemos este patrón:
-
-```
-┌─────────────────────────────────────────┐
-│     Adaptadores de Entrada (HTTP)       │
-├─────────────────────────────────────────┤
-│          Aplicación (Use Cases)         │
-│         + Agent Orchestration Layer     │
-├─────────────────────────────────────────┤
-│        Dominio Core (Entities)          │
-├─────────────────────────────────────────┤
-│    Adaptadores de Salida (DB, APIs)     │
-│    + MCP Servers (Tool Contracts)       │
-└─────────────────────────────────────────┘
-```
+<Diagram id="enterprise-layers-agents" />
 
 <Callout type="tip">
   El **Agent Orchestration Layer** vive en la capa de aplicación, no en el dominio core. Los agentes coordinan use cases existentes — no reemplazan la lógica de negocio. Esto mantiene el dominio core agnóstico a la implementación de IA.
@@ -76,14 +54,14 @@ Para integrar agentes IA, extendemos este patrón:
 
 ### MCP como el Contrato entre Agentes y tu Stack
 
-[Model Context Protocol (MCP)](/es/blog/mcp-como-contrato-protocolo-agentes) es el componente que hace esto posible. MCP define un contrato estándar para que los agentes descubban e invoquen herramientas en tu sistema. Esto significa:
+[Model Context Protocol (MCP)](/es/blog/mcp-como-contrato-entre-agentes) es el componente que hace esto posible. MCP define un contrato estándar para que los agentes descubban e invoquen herramientas en tu sistema. Esto significa:
 
 - **Tu dominio core no sabe nada de agentes IA**: Solo expone puertos bien definidos a través de adaptadores MCP
 - **Los agentes no están acoplados a tu implementación**: Conocen las herramientas disponibles a través del contrato MCP, no los detalles de implementación
 - **Observabilidad end-to-end**: MCP facilita tracing desde el agente hasta la herramienta y de vuelta
 
 <Callout type="note">
-  Si no has leído sobre MCP, [MCP en Producción: Patrones de Integración Real](/es/blog/mcp-en-produccin-patrones-de-integracin-real) cubre cómo implementar MCP servers con middleware de retries, circuit breakers y telemetry.
+  Si no has leído sobre MCP, [MCP en Producción: Patrones de Integración Real](/es/blog/mcp-en-produccion-patrones-de-integracion-real) cubre cómo implementar MCP servers con middleware de retries, circuit breakers y telemetry.
 </Callout>
 
 ### Go como el Runtime Ideal para Agent Orchestrators
@@ -907,11 +885,11 @@ El debugging de sistemas de agentes sin tracing completo es casi imposible. Nece
 HTTP Request → Orchestrator → Worker Pool → MCP Client → MCP Server → Domain Layer → DB
 ```
 
-Usamos OpenTelemetry con Jaeger para visualizar estos traces. Cada componente añade attributes contextuales (request IDs, agent types, tool names). Esto nos permitió:
+OpenTelemetry con Jaeger sirve para visualizar estos traces. Cada componente añade attributes contextuales (request IDs, agent types, tool names). Con eso puedes:
 
-- Detectar que el agente de análisis de riesgo tenía timeouts en el 20% de requests
-- Identificar que el MCP server de bureau data tenía latencia en el p95 de 5 segundos
-- Optimizar el paralelismo de tasks reduciendo el tiempo total de orquestación de 8s a 3s
+- Detectar qué agente acumula timeouts y en qué porcentaje de requests
+- Identificar qué MCP server dispara la latencia en el p95
+- Paralelizar tasks y medir cuánto baja el tiempo total de orquestación
 
 <CodeComparison
   before={`// Sin tracing
@@ -1013,7 +991,7 @@ La próxima vez que alguien te pregunte cómo integrar agentes IA en producción
 
 **Lecturas relacionadas**:
 
-- [MCP en Producción: Patrones de Integración Real](/es/blog/mcp-en-produccin-patrones-de-integracin-real) — deep dive en MCP servers production-ready
+- [MCP en Producción: Patrones de Integración Real](/es/blog/mcp-en-produccion-patrones-de-integracion-real) — deep dive en MCP servers production-ready
 - [Go para Backend de Agentes: Por Qué y Cuándo](/es/blog/go-para-backend-de-agentes-por-que-y-cuando) — análisis de Go como runtime para orquestadores
 - [Agentes IA en Kubernetes: Deploy y Escalado](/es/blog/agentes-ia-en-kubernetes-deploy-y-escalado) — guía completa de deployment
 - [Orchestrator-Worker Multi-Agente en Producción](/es/blog/orchestrator-worker-multi-agente-produccion) — patrones de orquestación distribuida

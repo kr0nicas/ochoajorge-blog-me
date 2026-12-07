@@ -1,6 +1,10 @@
 ---
 title: "Hacking Blanco y Arquitectura de Software: Defensas en Capas para Sistemas Cloud-First"
 description: "Seguridad por diseño en arquitecturas cloud. Threat Modeling, defensas en capas con Kubernetes y DevSecOps para SREs y DevOps Engineers modernos."
+keyPoints:
+  - "RBAC de Kubernetes no frena a un atacante que compromete un pod con permisos de más."
+  - "Imágenes mínimas ayudan, pero necesitas escaneo de vulnerabilidades también en runtime."
+  - "El chaos engineering expone fallbacks inseguros que nadie anticipó en el diseño."
 date: "2026-07-06"
 pillar: "seguridad"
 tags: ["hacking-blanco", "seguridad", "kubernetes", "devsecops", "cloud"]
@@ -10,10 +14,8 @@ featured: false
 coverImage: "/og-images/hacking-blanco-arquitectura-software-defensas-capas-cloud-first.jpg"
 series:
   name: "Arquitectura de Software Avanzada"
-  part: 12
+  part: 8
 ---
-
-# Hacking Blanco y Arquitectura de Software: Defensas en Capas para Sistemas Cloud-First
 
 Cuando diseñamos arquitecturas cloud-first, la seguridad no puede ser una capa que agregamos al final. Debe estar en el ADN del sistema, desde el primer commit hasta el último deployment. El hacking blanco — o ethical hacking — aplicado a la arquitectura de software nos permite anticipar amenazas antes de que exploiten vulnerabilidades reales.
 
@@ -61,6 +63,8 @@ STRIDE es un framework que estructuriza el análisis de amenazas:
 ## Implementation: Defensas en Capas con Kubernetes y Go
 
 Aquí es donde la teoría se encuentra con el código. Veamos cómo implementar defensas en profundidad usando Kubernetes como plataforma y Go para lógica de seguridad.
+
+<Diagram id="defense-in-depth-k8s" />
 
 ### Capa 1: Network Security con CNI y NetworkPolicies
 

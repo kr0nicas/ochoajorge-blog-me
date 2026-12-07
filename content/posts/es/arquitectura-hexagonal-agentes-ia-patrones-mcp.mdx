@@ -1,6 +1,10 @@
 ---
 title: "Arquitectura Hexagonal con Agentes IA: Patrones de Integración Prácticos"
 description: "Integra MCP y agentes IA con arquitectura hexagonal. Patrones producción-ready en Python FastAPI pgvector para sistemas escalables y testeables."
+keyPoints:
+  - "Con arquitectura hexagonal, MCP y el LLM quedan como adaptadores y el caso de uso se prueba sin servidores reales."
+  - "Los circuit breakers son obligatorios: una tool de MCP con timeout puede colgar todo el sistema."
+  - "Los domain events dan trazabilidad completa cuando un agente devuelve un resultado incorrecto."
 date: "2026-07-06"
 pillar: "arquitectura"
 tags: ["arquitectura", "hexagonal", "agentes-ia", "mcp", "python"]
@@ -8,7 +12,7 @@ lang: "es"
 draft: false
 series:
   name: "Arquitectura de Software Avanzada"
-  part: 2
+  part: 6
 coverImage: "/og-images/arquitectura-hexagonal-agentes-ia-patrones-mcp.jpg"
 ---
 
@@ -50,24 +54,7 @@ La Arquitectura Hexagonal (Ports & Adapters) ofrece un marco conceptual perfecto
 
 ### El Patrón Hexagonal para Agentes IA
 
-```
-                    ┌─────────────────────────────────┐
-  FastAPI ──────────►│  Puerto (Entrada)               │
-  (REST Endpoint)   │  AgentOrchestratorPort          │
-                    │                                 │
-                    │   NÚCLEO DE APLICACIÓN          │
-                    │   (Python Puro)                 │
-                    │   - Use Cases                   │
-                    │   - Domain Entities             │
-                    │   - Domain Events              │
-                    │                                 │
-                    │   Puerto (Salida) ────────► pgvector
-                    │   VectorStorePort              │
-                    │                                 │
-                    │   Puerto (Salida) ────────► MCP Server
-                    │   MCPServerPort                 │
-                    └─────────────────────────────────┘
-```
+<Diagram id="hexagonal-agents-mcp" />
 
 <Callout type="tip">
   La regla de oro: tu núcleo de aplicación nunca debe saber nada sobre MCP, Anthropic, o pgvector. Esos son detalles de infraestructura que viven exclusivamente en los adaptadores.
@@ -620,7 +607,7 @@ class PostgresEventRepository:
 Esto permite debugging completo de cualquier conversación de agente.
 
 <Callout type="success">
-  Este patrón de domain events es idéntico al que discutimos en [MCP en Producción: Patrones de Integración Real](/blog/mcp-en-produccin-patrones-de-integracin-real), donde vimos cómo la observabilidad es crítica para sistemas de agentes.
+  Este patrón de domain events es idéntico al que discutimos en [MCP en Producción: Patrones de Integración Real](/blog/mcp-en-produccion-patrones-de-integracion-real), donde vimos cómo la observabilidad es crítica para sistemas de agentes.
 </Callout>
 
 ### Lección 4: pgvector como Servicio, No como Infraestructura

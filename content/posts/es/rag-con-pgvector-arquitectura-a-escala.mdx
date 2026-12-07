@@ -1,6 +1,10 @@
 ---
 title: "RAG con pgvector: Arquitectura a Escala"
 description: "Diseña sistemas RAG escalables con pgvector y PostgreSQL. Sharding, partitioning y patrones de arquitectura para vector databases en producción."
+keyPoints:
+  - "Un chunking que respeta párrafos y secciones mejora más la calidad que cambiar el modelo de embeddings."
+  - "Filtra por metadata antes de la búsqueda vectorial y ajusta ef_search de HNSW por tipo de consulta."
+  - "La búsqueda híbrida, semántica más keywords, cubre los huecos de cada enfoque."
 date: "2026-07-02"
 pillar: "agentes-en-produccion"
 tags: ["agentes-ia", "pgvector", "rag", "arquitectura", "postgres"]
@@ -9,8 +13,6 @@ draft: false
 featured: false
 coverImage: "/og-images/rag-con-pgvector-arquitectura-a-escala.jpg"
 ---
-
-# RAG con pgvector: Arquitectura a Escala
 
 Retrieval-Augmented Generation (RAG) se ha convertido en el patrón dominante para aplicaciones de IA que necesitan conocimiento actualizado y específico. Pero pasar de un prototype a un sistema de producción con millones de documentos no es trivial. Aquí es donde pgvector y PostgreSQL brillan.
 
@@ -370,5 +372,7 @@ RAG con pgvector y PostgreSQL te permite escalar desde miles hasta millones de d
 Si estás migrando de una vector database especializada, pgvector te ofrece la ventaja de mantener tus datos relacionales junto a tus embeddings en un solo sistema. Menos complejidad de infraestructura, mejor consistencia de datos y costos predecibles.
 
 **¿Qué sigue?** En el próximo post de la serie "Arquitectura de Software Avanzada", exploraremos SOLID en microservicios: cuándo aplicar principios de diseño y cuándo el pragmatismo gana.
+
+Si quieres ver estas ideas aplicadas a un proyecto concreto, en [Plataforma de IA con RAG real: Go, pgvector y PageRank semántico en 7 días](/es/blog/plataforma-ia-rag-go-pgvector-arquitectura) cuento cómo construí una de punta a punta.
 
 ¿Tienes experiencia con RAG en producción? ¿Qué desafíos encontraste al escalar? Comparte en los comentarios.

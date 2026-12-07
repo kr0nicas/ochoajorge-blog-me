@@ -4,6 +4,7 @@ import { getPostsByPillar } from "@/lib/posts";
 import { PostCard } from "@/components/blog/PostCard";
 import { slugify } from "@/lib/utils";
 import { getReactionCounts } from "@/lib/reactions";
+import { StartHere } from "@/components/pillars/StartHere";
 
 interface PillarLandingProps {
     lang: "es" | "en";
@@ -45,6 +46,8 @@ export async function PillarLanding({ lang, pillar }: PillarLandingProps) {
                     ))}
                 </div>
             )}
+
+            <StartHere lang={lang} pillarId={pillar.id} />
 
             {posts.length > 0 ? (
                 <ul className="mt-10 grid gap-5 sm:grid-cols-2" role="list">

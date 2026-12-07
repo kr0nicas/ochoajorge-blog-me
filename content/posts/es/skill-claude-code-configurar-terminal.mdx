@@ -1,0 +1,194 @@
+---
+title: "Skill de Claude Code para configurar tu terminal: preguntar antes de instalar"
+description: "Diseñé una skill de Claude Code que pregunta cómo quieres tu terminal, respalda lo que tienes y configura solo lo elegido. Las decisiones de diseño, una a una."
+keyPoints:
+  - "Mis dotfiles resuelven mi terminal. Para la tuya hace falta preguntarte primero, y eso lo hace bien un agente."
+  - "El agente conversa y decide; unos scripts pequeños escriben, respaldan y verifican. Esa división es lo que la hace confiable."
+  - "Las reglas sirven para cualquier herramienta de agentes: mirar antes de preguntar, simulacro por defecto, respaldo y verificación."
+date: "2026-12-04"
+pillar: "construir-con-ia"
+type: "bitacora"
+tags: ["devex-tools", "agentes-ia", "automatizacion"]
+lang: "es"
+draft: false
+featured: false
+coverImage: "/og-images/skill-claude-code-configurar-terminal.jpg"
+coverImageAlt: "Render minimalista de acrílico: una ventana de terminal de vidrio azul, una compuerta transparente que deja pasar solo algunos cubos azules hacia una base naranja, con una lámina protectora entre ambas."
+resources:
+  - label: "kr0nicas/terminal-a-medida — GitHub"
+    url: "https://github.com/kr0nicas/terminal-a-medida"
+  - label: "Skills en la documentación de Claude Code"
+    url: "https://code.claude.com/docs/en/skills"
+  - label: "Marketplaces de plugins de Claude Code"
+    url: "https://code.claude.com/docs/en/plugin-marketplaces"
+---
+
+[Mi guía de dotfiles](/es/blog/dotfiles-el-secreto-para-ser-productivo-en-tu-entorno-de-desarrollo) es, con distancia, lo más leído de este blog. Y termina con el consejo de siempre: clona mi repo y adáptalo. Es un mal consejo para casi todo el que llega. Mis dotfiles traen 134 herramientas, cinco presets y manías que solo tienen sentido para mí. Quien busca "configurar zsh en Ubuntu" quiere un prompt que se lea bien, un historial que encuentre cosas y quizá tres herramientas. Lo que le falta es alguien que le pregunte qué quiere.
+
+Esa pregunta la hace bien un agente. Así que escribí **terminal-a-medida**, una skill de Claude Code que te pregunta cómo quieres tu terminal, mira lo que ya tienes, respalda cada archivo antes de tocarlo y configura solo lo que elegiste.
+
+La tesis del post, antes de justificarla: **un agente que escribe en tu máquina tiene que ganarse ese permiso en cada paso**. Mira antes de preguntar, pregunta antes de instalar, enseña antes de escribir, respalda antes de pisar y verifica antes de dar el trabajo por terminado. Todo lo demás es detalle de implementación.
+
+## Instalarla
+
+Es un plugin de Claude Code, y el repo es su propio marketplace:
+
+```bash
+claude plugin marketplace add kr0nicas/terminal-a-medida
+claude plugin install terminal-a-medida@terminal-a-medida
+```
+
+Dentro de una sesión se lanza con `/terminal-a-medida:configurar`, o pidiéndole a Claude algo como "personaliza mi terminal". Para deshacer está `/terminal-a-medida:restaurar`.
+
+## Por qué una conversación y no otro instalador
+
+[La segunda parte de la serie de dotfiles](/es/blog/dotfiles-instalador-presets-cross-platform) cuenta cómo mi instalador llegó a tener presets: `--vps`, `--container`, `--agent`. Un preset decide por ti a partir de un dato, el tipo de máquina, y funciona porque las máquinas son mías y sé qué quiero en cada una.
+
+Con una persona desconocida falta justamente ese dato. Ya tiene un `.zshrc` de 200 líneas, o usa fish, o tiene Oh My Zsh con un tema que choca con cualquier prompt nuevo, o su `.zshrc` es un symlink a su propio repo. Un instalador con flags te obliga a leer el README y traducir tu situación a opciones. Una conversación hace esa traducción por ti, y además puede mirar primero.
+
+Por eso el primer paso de la skill no hace preguntas. Ejecuta `detect.sh`, un inventario de solo lectura: sistema, gestor de paquetes, si `sudo` pide contraseña, qué shells y herramientas hay instaladas, qué archivos de configuración existen y si alguno es un symlink. Con eso las preguntas llegan con contexto ("ya tienes fzf 0.44") y con la opción recomendada primero.
+
+Luego vienen dos tandas de cuatro preguntas:
+
+| Pregunta | Opciones |
+|---|---|
+| Shell | zsh · bash · fish |
+| Prompt | starship · simple, sin dependencias · el tuyo |
+| Tema | catppuccin · tokyonight · gruvbox · nord |
+| Iconos | con Nerd Font · sin iconos |
+| Moverse y buscar | fzf · zoxide · ripgrep · fd |
+| Leer archivos y git | eza · bat · delta |
+| Extras | tmux · Neovim básico |
+| Atajos | `ls`→eza, `cat`→bat, `gs`, `gd`, `gl` · ninguno |
+
+Ocho preguntas cubren lo que de verdad cambia cómo se siente una terminal. La lista corta es una decisión: cada opción extra es una pregunta más que alguien tiene que contestar sin saber todavía si le importa.
+
+## El agente conversa, los scripts escriben
+
+La decisión de diseño que más pesa está en cómo se reparte el trabajo. El modelo es bueno conversando, interpretando "quiero algo minimalista pero con git" y explicando un error. Es malo garantizando que dos ejecuciones produzcan el mismo archivo, que un respaldo exista antes de una escritura o que un valor raro no se cuele en un `.zshrc`.
+
+Así que la skill tiene seis scripts pequeños, y el agente solo los orquesta:
+
+| Script | Hace | Escribe en tu `$HOME` |
+|---|---|---|
+| `detect.sh` | inventario del sistema | no |
+| `packages.sh` | qué falta y con qué comando | no |
+| `render.sh` | genera la configuración desde la selección | no |
+| `apply.sh` | simulacro por defecto; con `--yes`, respalda y escribe | sí |
+| `verify.sh` | parsea lo generado y mide el arranque de la shell | no |
+| `restore.sh` | simulacro por defecto; con `--yes`, deshace | sí |
+
+El `SKILL.md` lo dice como regla: el agente nunca edita tus archivos con sus herramientas de edición, porque `apply.sh` respalda antes de escribir y el agente no. Y el frontmatter lo refuerza con permisos. Solo los cuatro scripts de lectura están preaprobados:
+
+```yaml
+allowed-tools: Bash("${CLAUDE_SKILL_DIR}/scripts/detect.sh"),
+  Bash("${CLAUDE_SKILL_DIR}/scripts/packages.sh" *),
+  Bash("${CLAUDE_SKILL_DIR}/scripts/render.sh" *),
+  Bash("${CLAUDE_SKILL_DIR}/scripts/verify.sh")
+```
+
+`apply.sh` y `restore.sh` quedan fuera a propósito. Cuando el agente los llama, Claude Code te pide permiso igual que con cualquier comando. Son dos puertas: el "sí" que le das al agente en la conversación y el "sí" que le das a Claude Code para ese comando concreto.
+
+Entre la conversación y los scripts hay un contrato de siete líneas, el archivo de selección:
+
+```bash
+SHELL_CHOICE=zsh
+PROMPT=starship
+THEME=nord
+NERD_FONT=no
+TOOLS="fzf zoxide bat delta"
+EXTRAS="tmux"
+ALIASES=yes
+```
+
+`render.sh` lo lee sin ejecutarlo: nada de `source`. Cada clave tiene que estar en una lista cerrada y cada valor también, y cualquier otra cosa aborta. Lo escribe un modelo a partir de lo que dijo una persona, así que lo trato como entrada no confiable. Una de las pruebas mete `SHELL_CHOICE=zsh;rm -rf ~` y comprueba que el script se niega.
+
+## Tres líneas en tus archivos y una carpeta propia
+
+Lo que más me importaba es que la skill fuera fácil de quitar. Todo lo generado vive en `~/.config/terminal-a-medida/`. En tus archivos solo escribe un bloque marcado:
+
+```bash
+# >>> terminal-a-medida >>>
+[ -r "$HOME/.config/terminal-a-medida/init.zsh" ] && . "$HOME/.config/terminal-a-medida/init.zsh"
+# <<< terminal-a-medida <<<
+```
+
+En cada ejecución el bloque se reemplaza entero, así que correrla dos veces deja un solo bloque. Lo que tengas fuera de él no se toca. Para el resto busqué la forma de no escribir en archivos tuyos:
+
+- **starship** lee su configuración desde `STARSHIP_CONFIG`, que exporta el init. Tu `~/.config/starship.toml`, si existe, queda igual.
+- **fish** carga cualquier archivo de `conf.d/` por su cuenta, así que `config.fish` no se toca.
+- **delta** entra en `.gitconfig` con un `include.path`, una línea.
+- **Neovim** recibe un `init.lua` básico solo si no tienes configuración. Si ya tienes `init.lua` o `init.vim`, se omite.
+
+Y cada bloque de herramienta va protegido con `command -v`. Si eliges zoxide y al final no lo instalas, esa parte queda inactiva y la shell arranca sin errores. Eso permite que "omitir" sea siempre una respuesta segura cuando un paquete no está disponible.
+
+### Si tu `.zshrc` es un symlink
+
+Mucha gente que llega desde la guía de dotfiles tiene exactamente esto: `~/.zshrc` apuntando a `~/dotfiles/zshrc`. Un `mv` de un archivo temporal sobre `~/.zshrc`, que es como se escriben archivos de forma atómica, reemplazaría el symlink por un archivo normal y tu repo dejaría de recibir los cambios sin que nadie lo note.
+
+`apply.sh` escribe con `cat tmp > "$destino"`, que pasa a través del enlace, y el simulacro te lo avisa antes de hacerlo. Así se ve con un `.zshrc` enlazado:
+
+```text
+SIMULACRO: no se escribe nada. Repite con --yes para aplicar.
+  +  ~/.config/terminal-a-medida/init.zsh (crear)
+  ~  ~/.zshrc: bloque terminal-a-medida (modificar, es un symlink a /home/tu/dotfiles/zshrc: se escribe a través de él)
+  +  ~/.config/terminal-a-medida/starship.toml (crear)
+  +  ~/.config/terminal-a-medida/tmux.conf (crear)
+  ~  ~/.tmux.conf: bloque terminal-a-medida (crear)
+  +  ~/.config/terminal-a-medida/delta.gitconfig (crear)
+  ~  ~/.gitconfig: añadir include.path = ~/.config/terminal-a-medida/delta.gitconfig (modificar)
+  +  ~/.config/terminal-a-medida/seleccion.env (crear)
+Cambios previstos: 8
+```
+
+Esa salida es lo que el agente te muestra antes de pedirte el "sí". Sin `--yes`, `apply.sh` no escribe nada. Puse el simulacro como comportamiento por defecto para que el camino corto sea el seguro: si el agente se equivoca de flag, lo peor que pasa es que no ocurre nada.
+
+## La contraseña de sudo no pasa por el agente
+
+Instalar paquetes en Linux pide `sudo`, y `sudo` suele pedir contraseña. La skill no la pide nunca. `detect.sh` averigua si `sudo` funciona sin contraseña con `sudo -n true`, y `packages.sh` arma el comando exacto. Si hace falta contraseña, el agente te lo muestra y te pide que lo ejecutes tú escribiendo `! sudo apt-get install -y zoxide bat` en el prompt de Claude Code. El `!` lo corre en tu sesión, con tu terminal, y la contraseña la escribes tú.
+
+Con `curl … | sh` aplico la misma regla. Ningún instalador remoto corre sin que el agente te enseñe la URL, te diga qué hace y reciba un sí para esa herramienta en concreto.
+
+## Lo que encontré al probarla
+
+Escribí 26 pruebas que corren sobre un `$HOME` temporal y probé en una Ubuntu 24.04 limpia. Tres hallazgos cambiaron el código, y el CI encontró un cuarto.
+
+**fzf 0.44 no sabe `fzf --zsh`.** La integración moderna, `source <(fzf --zsh)`, existe desde fzf 0.48. Ubuntu 24.04 trae la 0.44, donde ese comando falla y los atajos Ctrl-R y Ctrl-T vienen como archivos sueltos en `/usr/share/doc/fzf/examples/`. El init generado prueba primero el comando y, si falla, busca los archivos del paquete en las rutas de Debian, Arch y Fedora. Casi todas las guías dan por hecho la versión nueva.
+
+**starship no está en los repositorios de Ubuntu 24.04.** `apt-cache policy starship` no devuelve candidato. Por eso `packages.sh` distingue tres estados: instalado, falta pero tu gestor lo tiene, y tu gestor no lo tiene. Para el tercero la skill ofrece Homebrew, `cargo` o el instalador oficial mostrado antes de ejecutarlo, y siempre la opción de cambiar al prompt simple, que no necesita nada.
+
+**Dos ejecuciones en el mismo segundo pisaban el respaldo.** El directorio de respaldo se llamaba con la fecha hasta el segundo. La prueba de idempotencia corre `apply.sh` dos veces seguidas, la segunda caía en el mismo segundo, reutilizaba el directorio y, al no tener cambios, lo borraba con el respaldo bueno dentro. Una persona difícilmente lo provoca a mano. Un agente que reintenta un comando sí. Ahora cada ejecución tiene un nombre único y un respaldo nunca se reutiliza.
+
+El CI añadió dos más. Corre las mismas pruebas en macOS con el bash 3.2 del sistema, sin arrays asociativos ni `sed -i`, porque es el bash que encuentra cualquiera que abra la Terminal de un Mac sin haber instalado nada. Y en su primera ejecución falló donde mi contenedor pasaba: un runner de CI no tiene terminal, así que `zsh -i` arranca sin editor de línea y los atajos de fzf revientan con `can't change option: zle`. Le pasa igual a quien lanza `zsh -i -c` desde un script. Ahora los atajos solo se cargan si hay editor de línea, y la prueba arranca zsh dentro de una pseudo-terminal y compara su salida contra la de un `.zshrc` vacío, para que lo que imprime el sistema no cuente como error nuestro.
+
+## Deshacer de verdad
+
+Cada ejecución deja un respaldo en `~/.local/state/terminal-a-medida/backups/<fecha>/` con un `manifest.tsv` que anota, archivo por archivo, si lo modificó o lo creó. `restore.sh` usa ese manifiesto: lo modificado vuelve a su versión anterior y lo creado se borra.
+
+```bash
+restore.sh --list          # respaldos disponibles
+restore.sh latest --yes    # deshace la última ejecución
+restore.sh --all --yes     # vuelve al estado de antes de la primera
+```
+
+`--all` recorre los respaldos del más nuevo al más viejo, porque la segunda ejecución respaldó lo que dejó la primera. La prueba que más me importa aplica dos configuraciones distintas, restaura con `--all` y compara byte a byte `.zshrc` y `.gitconfig` con los originales.
+
+## Lo que deja fuera
+
+- **No instala fuentes ni toca los ajustes de tu terminal.** Si eliges iconos sin tener una Nerd Font, te dice cómo instalarla y dónde elegirla.
+- **No desinstala paquetes al restaurar.** Restaurar devuelve tus archivos; los binarios quedan.
+- **No configura plugins de Neovim.** El `init.lua` trae opciones básicas y es tuyo desde ese momento.
+- **No cambia tu shell de inicio.** `chsh` pide contraseña, así que te da el comando.
+
+## Lo que se lleva quien nunca la instale
+
+Las reglas valen para cualquier herramienta que ponga a un agente a escribir en una máquina ajena:
+
+1. **Mirar antes de preguntar.** Un inventario de solo lectura convierte preguntas genéricas en preguntas con contexto.
+2. **Separar la conversación de la ejecución.** El modelo interpreta y decide; scripts deterministas escriben. El contrato entre los dos es pequeño y se valida contra una lista cerrada.
+3. **Simulacro por defecto.** Que el camino corto sea el que no escribe.
+4. **Respaldo con manifiesto, y una prueba que demuestre que restaurar devuelve el original byte a byte.**
+5. **Permisos que reflejan el riesgo.** Lo que solo lee va preaprobado; lo que escribe pasa por una segunda puerta.
+6. **Verificar al final.** `verify.sh` parsea cada archivo generado con su propio intérprete y mide cuánto tarda en arrancar la shell, para que el agente cierre con datos y no con un "listo".
+
+El repo está en [github.com/kr0nicas/terminal-a-medida](https://github.com/kr0nicas/terminal-a-medida). Si prefieres ver una configuración completa y con opiniones fuertes, mis dotfiles siguen [abiertos](https://github.com/kr0nicas/dotfiles), y [la serie que los cuenta](/es/blog/dotfiles-el-secreto-para-ser-productivo-en-tu-entorno-de-desarrollo) empieza por lo básico.

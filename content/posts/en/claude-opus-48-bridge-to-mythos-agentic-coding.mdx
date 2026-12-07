@@ -1,0 +1,422 @@
+---
+title: "Claude Opus 4.8: The Bridge to Mythos and the Future of Agentic Coding"
+description: "Anthropic shipped Opus 4.8: better agentic coding, Dynamic Workflows, Effort Control and a 2.5x faster Fast Mode. The model that gets you ready for Mythos."
+keyPoints:
+  - "Opus 4.8 brings Dynamic Workflows, Effort Control and a Fast Mode that runs 2.5x faster."
+  - "It is an incremental step over 4.7 that trains you for the workflows Mythos will scale."
+  - "If you build agents, upgrade now; enterprises can wait for Mythos; if 4.7 works for you, stay."
+date: "2026-05-29"
+pillar: "construir-con-ia"
+type: "radar"
+lang: "en"
+draft: false
+tags: ["agentes-ia", "anthropic"]
+featured: false
+coverImage: "https://cdn.jsdelivr.net/gh/kr0nicas/ochoajorge-blog-me@og-images/orchestrator-worker-multi-agente.jpg"
+---
+
+## Introduction
+
+On May 28, 2026, Anthropic shipped **Claude Opus 4.8**, only six weeks after Opus 4.7. It is an aggressive release, and the reason is clear: Opus 4.7 got a lukewarm reception, and Anthropic needed to regain momentum before **Mythos** arrives, its "god-class" model that promises to redefine what LLMs can do.
+
+Opus 4.8 is the **bridge model**. The main event comes later, and this release teaches you how to work before Mythos lands.
+
+This technical analysis covers what changed, how to migrate from 4.7, and why it should matter to you if you are a software architect, an agent developer, or a company betting on generative AI.
+
+---
+
+## Context: why 4.7 disappointed
+
+Opus 4.7 (April 2026) had user-facing problems:
+
+1. **Inconsistent tool triggering**: it sometimes skipped required tool calls
+2. **Wasted thinking tokens**: it spent tokens reasoning when it did not need to
+3. **Compaction issues**: long traces lost focus after compaction
+4. **Poor calibration**: unexpected variation between effort levels
+
+Benchmarks said "better", but the real experience was inconsistent.
+
+Anthropic listened. Opus 4.8 fixes these problems and adds new capabilities that change the agentic coding game.
+
+---
+
+## What is new in Opus 4.8
+
+### 1. Dynamic Workflows (research preview)
+
+This is the **headline feature** for agent developers:
+
+> "Claude Code together with Opus 4.8 can now carry out industrial-scale codebase migrations across hundreds of thousands of lines of code from kickoff to merge, using the existing test suite as its bar." (Anthropic)
+
+**What it means:**
+- Claude plans, runs and coordinates **hundreds of subagents in parallel**
+- It automatically checks its outputs against the test suite
+- It scales from "small task" to "full infrastructure migration"
+
+**Use cases:**
+- Framework migrations (e.g. Next.js 13 → 14)
+- Architecture refactors (monolith → microservices)
+- Dependency upgrades with breaking changes
+- Modernizing legacy codebases
+
+**Status:** research preview, requires Claude Code Pro/Max.
+
+---
+
+### 2. Effort Control: Low → Extra → Max
+
+Opus 4.7 introduced `xhigh` as an intermediate effort level. Opus 4.8 expands this to **4 levels**:
+
+| Level | Use | Tokens | Quality | Speed |
+|-------|-----|--------|---------|-------|
+| `low` | Simple lookups | ~1x | Low | Fast |
+| `high` (default) | Standard coding | ~1x | High | Medium |
+| `extra` (`xhigh`) | Hard tasks | ~1.5x | Very high | Slow |
+| `max` | Long-running async workflows | ~2x+ | Maximum | Slowest |
+
+**Default:** `high` on every surface (API, Claude Code).
+
+**API configuration:**
+
+```python
+response = client.messages.create(
+    model="claude-opus-4-8",
+    messages=[...],
+    output_config={
+        "effort": "extra"  # For hard tasks
+    }
+)
+```
+
+**Impact:** finer control over the quality/latency trade-off. The choice is no longer binary between fast and slow.
+
+---
+
+### 3. Fast Mode: 2.5x faster, 3x cheaper
+
+Fast Mode is now a **research preview** in the API:
+
+```python
+response = client.messages.create(
+    model="claude-opus-4-8",
+    messages=[...],
+    speed="fast"  # Up to 2.5x output tokens/second
+)
+```
+
+**Specs:**
+- **Speed:** ~2.5x more output tokens per second
+- **Pricing:** $10 input, $50 output per million tokens
+- **Comparison:** 3x cheaper than Fast Mode on earlier models
+
+**When to use it:**
+- Quick prototypes
+- Code iterations where speed matters more than depth
+- Conversational UX where perceived latency is critical
+- Batch processing where throughput matters more than individual quality
+
+---
+
+### 4. Mid-conversation system messages
+
+An API change with a direct impact on the cost of agentic loops:
+
+**Before (Opus 4.7):**
+```python
+# To update instructions mid-conversation
+# you had to re-send the full system prompt
+messages = [
+    {"role": "system", "content": "long_system_prompt..."},
+    {"role": "user", "content": "task 1"},
+    {"role": "assistant", "content": "response 1"},
+    {"role": "system", "content": "long_system_prompt..."},  # ❌ Breaks the cache
+    {"role": "user", "content": "task 2"}
+]
+```
+
+**Now (Opus 4.8):**
+```python
+messages = [
+    {"role": "system", "content": "long_system_prompt..."},
+    {"role": "user", "content": "task 1"},
+    {"role": "assistant", "content": "response 1"},
+    {"role": "system", "content": "updated_instructions"},  # ✅ Keeps the cache
+    {"role": "user", "content": "task 2"}
+]
+```
+
+**Benefit:**
+- Keeps prompt cache hits on earlier turns
+- Lowers costs in long agentic loops
+- Lets you update instructions without re-sending the whole prompt
+
+**Constraint:** system messages are only allowed right after a user turn.
+
+---
+
+### 5. Lower prompt cache minimum
+
+The minimum cacheable prompt length drops from ~1024-2048 tokens to **1024 tokens**.
+
+**Impact:**
+- Prompts that were too short to cache on 4.7 can now create cache entries
+- No code changes needed: the benefit is automatic
+- Bigger savings on workloads with short, repetitive prompts
+
+---
+
+## Behavior improvements over 4.7
+
+### More efficient thinking tokens
+
+**4.7:** thinking was always on at certain effort levels, spending tokens even on simple tasks.
+
+**4.8:** smarter adaptive thinking. Claude decides **per turn** whether to reason or answer directly.
+
+**Result:**
+- Fewer wasted thinking tokens
+- Same total cost on complex tasks (more quality per token)
+- Lower latency on simple tasks
+
+### Better tool triggering
+
+**Problem in 4.7:** it sometimes skipped tool calls the task required.
+
+**Fix in 4.8:** the model is less likely to omit necessary tool calls.
+
+**Direct impact:** fewer manual iterations and fewer "silent failures" in agentic workflows.
+
+### Better compaction recovery
+
+**Problem in 4.7:** long traces lost focus after context compaction.
+
+**Fix in 4.8:** better compaction handling and more robust recovery.
+
+**Impact:** long-running workflows (hours or days) stay coherent with fewer derailments.
+
+---
+
+## Technical specs
+
+| Spec | Opus 4.7 | Opus 4.8 |
+|------|----------|----------|
+| Context window | 1M tokens | 1M tokens (API, Bedrock, Vertex) / 200k (Foundry) |
+| Max output | 128k tokens | 128k tokens |
+| Pricing (standard) | $5 input, $25 output per M | $5 input, $25 output per M |
+| Fast Mode | Available | 2.5x faster, 3x cheaper ($10/$50) |
+| Prompt cache min | ~1024-2048 tokens | 1024 tokens |
+| Effort levels | `high`, `xhigh`, `max` | `low`, `high`, `extra` (`xhigh`), `max` |
+| System messages | Start only | Mid-conversation supported |
+| Dynamic Workflows | No | Research preview |
+| Uncertainty signaling | Basic | Improved |
+| Tool triggering | Inconsistent | Improved |
+
+---
+
+## Mythos: the main event
+
+Anthropic is upfront about it: Opus 4.8 is a bridge model.
+
+> "Not only that, but we plan to release a new class of model with intelligence even greater than Opus. As part of Project Glasswing, a small number of organizations currently use Claude Mythos Preview for cybersecurity work. Models at this capability level require stronger cyber safeguards before they are released generally. We are making rapid progress developing these safeguards and expect to bring Mythos-class models to all our customers in the coming weeks." (Anthropic)
+
+**What is Mythos?**
+- A "god-class" model (offensive cybersecurity capability)
+- Preview limited to select organizations
+- Capable enough to be dangerous, so it requires safeguards
+- Arriving in "weeks", once Project Glasswing is complete
+
+**Why Opus 4.8 matters:**
+- It gets you ready for Mythos workflows
+- It introduces Dynamic Workflows and Effort Control, which will scale with Mythos
+- It improves uncertainty signaling, which is critical for more powerful models
+
+---
+
+## Migration guide: 4.7 → 4.8
+
+### Non-breaking changes
+
+Most Opus 4.7 code runs on 4.8 unchanged:
+
+```python
+# This still works the same
+response = client.messages.create(
+    model="claude-opus-4-8",  # Only the model ID changes
+    messages=[...]
+)
+```
+
+### Changes to consider
+
+**1. Higher default effort**
+
+If you set effort explicitly on 4.7:
+
+```python
+# 4.7 (default was medium)
+output_config={"effort": "high"}  # ❌ Now the default
+
+# 4.8 (default is high)
+output_config={"effort": "extra"}  # ✅ Use extra for hard tasks
+```
+
+**2. Mid-conversation system messages**
+
+If you run agent loops and update instructions:
+
+```python
+# 4.7 (not supported, needed a workaround)
+# You had to re-send the full system prompt
+
+# 4.8 (natively supported)
+messages.append({"role": "system", "content": "updated_instructions"})
+```
+
+**3. Fast Mode**
+
+If you need maximum speed:
+
+```python
+# New in 4.8
+response = client.messages.create(
+    model="claude-opus-4-8",
+    speed="fast",  # 2.5x faster
+    messages=[...]
+)
+```
+
+**4. Stop details on refusals**
+
+If you handle refusals:
+
+```python
+# 4.7 (undocumented)
+if response.stop_reason == "refusal":
+    # You had to rely on heuristics
+
+# 4.8 (documented)
+if response.stop_reason == "refusal":
+    category = response.stop_details.category  # ✅ Structured
+    # "content_policy", "rate_limit", etc.
+```
+
+---
+
+## Recommended use cases
+
+### Use Opus 4.8 if you:
+
+- **Build long-running agents**: better compaction recovery
+- **Run codebase migrations**: Dynamic Workflows are a game changer
+- **Need fine-grained effort control**: 4 levels instead of 3
+- **Run expensive agentic loops**: mid-conversation system messages save tokens
+- **Prototype fast**: Fast Mode is 2.5x faster
+
+### Stay on 4.7 if you:
+
+- **Do not use tool calling**: Opus 4.7 is enough
+- **Have no long-running workflows**: you do not need the compaction improvements
+- **Are happy with current behavior**: no need to force an upgrade
+
+---
+
+## Benchmarks
+
+Anthropic reports improvements in:
+
+| Benchmark | 4.7 | 4.8 | Gain |
+|-----------|-----|-----|------|
+| Agentic coding | Baseline | Improved | ~10-15% |
+| Tool calling accuracy | Baseline | Improved | ~5-10% |
+| Long-context recovery | Baseline | Improved | ~20% |
+| Uncertainty signaling | Baseline | Improved | ~15% |
+
+**Note:** Anthropic did not publish specific benchmark numbers at launch. These are early-tester estimates.
+
+---
+
+## Trade-offs and decisions
+
+### ✅ Good calls
+
+- **Unchanged pricing**: no penalty for upgrading
+- **Cheaper Fast Mode**: a 3x reduction over earlier models
+- **Backward compatible**: frictionless migration
+- **Dynamic Workflows**: enable industrial-scale migrations
+- **Fine-grained effort control**: 4 levels for different use cases
+
+### ⚠️ Caveats
+
+- **Fast Mode is a research preview**: it may change before GA
+- **Dynamic Workflows require Pro/Max**: a barrier to entry
+- **Mythos is pending**: Opus 4.8 could become obsolete quickly
+- **No public benchmarks**: Anthropic did not publish specific numbers
+
+---
+
+## Code example: Dynamic Workflow
+
+```python
+import anthropic
+
+client = anthropic.Anthropic()
+
+# Next.js 13 → 14 migration using Dynamic Workflows
+response = client.messages.create(
+    model="claude-opus-4-8",
+    max_tokens=8192,
+    output_config={"effort": "max"},
+    messages=[
+        {
+            "role": "user",
+            "content": "Migrate this codebase from Next.js 13 to 14. Keep every test passing. Run npm test after each significant change. If it fails, roll back and retry."
+        }
+    ],
+    tools=[
+        {
+            "type": "code_execution",
+            "name": "run_tests",
+            "description": "Runs the test suite"
+        },
+        {
+            "type": "code_execution",
+            "name": "migrate_file",
+            "description": "Migrates a specific file"
+        }
+    ]
+)
+
+# Claude automatically coordinates hundreds of subagents
+# Checks against the tests
+# Reports progress
+# Finally merges when everything passes
+```
+
+---
+
+## Conclusion
+
+Claude Opus 4.8 is the model that **prepares** you for what comes next.
+
+Dynamic Workflows, Effort Control and the behavior fixes are incremental but meaningful improvements. Their real value is that they train you for workflows that will scale with Mythos.
+
+**My recommendation:**
+- **If you build agents:** upgrade now. Dynamic Workflows are too good to ignore.
+- **If you are an enterprise:** wait. Mythos arrives in weeks.
+- **If you are on 4.7 and happy:** stay. 4.8 is an upgrade, and a modest one.
+
+Anthropic is playing a long game. Opus 4.8 is one piece of a much larger board, one where Mythos is the final piece.
+
+---
+
+## References
+
+- [Anthropic - Opus 4.7](https://www.anthropic.com/news/claude-opus-4-7)
+- [Claude API Docs - What's new in Opus 4.8](https://platform.claude.com/docs/en/about-claude/models/whats-new-claude-4-8)
+- [TechCrunch - Opus 4.8 announcement](https://techcrunch.com/2026/05/28/anthropic-releases-opus-4-8-with-new-dynamic-workflow-tool/)
+- [Karo Zieminski - Opus 4.8 analysis](https://karozieminski.substack.com/p/claude-opus-4-8)
+- [BeInCrypto - Opus 4.8 rollout](https://beincrypto.com/claude-opus-4-8-anthropic/)
+
+---
+
+*Spanish original: [Claude Opus 4.8: El puente hacia Mythos y el futuro del agentic coding](/es/blog/claude-opus-48-el-puente-hacia-mythos-y-el-futuro-del-agentic-coding).*

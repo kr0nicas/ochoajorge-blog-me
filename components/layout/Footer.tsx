@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Github, Linkedin, Twitter, Rss } from "lucide-react";
+import { Rss } from "lucide-react";
+import { BlueskyIcon, GitHubIcon, LinkedInIcon, XIcon } from "@/components/icons/BrandIcons";
 import { siteConfig } from "@/lib/utils";
 import { getDictionary, Locale } from "@/lib/dictionary";
 import { NewsletterForm } from "@/components/shared/NewsletterForm";
@@ -15,20 +16,25 @@ export function Footer({ lang }: FooterProps) {
         {
             href: siteConfig.author.github,
             label: "GitHub",
-            icon: Github,
+            icon: GitHubIcon,
         },
         {
             href: siteConfig.author.linkedin,
             label: "LinkedIn",
-            icon: Linkedin,
+            icon: LinkedInIcon,
         },
         {
             href: `https://x.com/${siteConfig.author.twitter.replace("@", "")}`,
-            label: "Twitter",
-            icon: Twitter,
+            label: "X",
+            icon: XIcon,
         },
         {
-            href: "feed.xml",
+            href: siteConfig.author.bluesky,
+            label: "Bluesky",
+            icon: BlueskyIcon,
+        },
+        {
+            href: `/${lang}/feed.xml`,
             label: "RSS Feed",
             icon: Rss,
         },
@@ -108,7 +114,7 @@ export function Footer({ lang }: FooterProps) {
                             href="https://nextjs.org"
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-[var(--brand-light)] hover:underline"
+                            className="text-[var(--brand-light)] underline underline-offset-2 hover:no-underline"
                         >
                             Next.js
                         </a>{" "}
@@ -117,7 +123,7 @@ export function Footer({ lang }: FooterProps) {
                             href="https://tailwindcss.com"
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-[var(--brand-light)] hover:underline"
+                            className="text-[var(--brand-light)] underline underline-offset-2 hover:no-underline"
                         >
                             Tailwind CSS
                         </a>

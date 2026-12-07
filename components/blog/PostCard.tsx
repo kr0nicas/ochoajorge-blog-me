@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { CoverArt } from "@/components/blog/CoverArt";
 import Link from "next/link";
 import { Layers, Star } from "lucide-react";
 import type { Post } from "@/lib/types";
@@ -32,21 +32,19 @@ export function PostCard({
                 className
             )}
         >
-            {/* OG thumbnail — same artwork used for social sharing */}
+            {/* Cover art without text: the title is right below, so the card does not repeat it */}
             <Link
                 href={`/${lang}/blog/${post.slug}`}
                 tabIndex={-1}
                 aria-hidden="true"
                 className="no-underline"
             >
-                <Image
-                    src={`/${lang}/blog/${post.slug}/opengraph-image`}
-                    alt=""
-                    width={1200}
-                    height={630}
+                <CoverArt
+                    post={post}
+                    lang={lang}
                     priority={priority}
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 480px"
-                    className="aspect-[1200/630] w-full border-b border-[var(--border)] object-cover"
+                    className="border-b border-[var(--border)]"
                 />
             </Link>
 

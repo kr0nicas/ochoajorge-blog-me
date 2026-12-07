@@ -6,6 +6,8 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { siteConfig } from "@/lib/utils";
+import { siteGraph } from "@/lib/structured-data";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { Space_Grotesk, Archivo, JetBrains_Mono } from "next/font/google";
 import "../globals.css";
 
@@ -108,76 +110,23 @@ export default async function RootLayout({
 }) {
   const { lang } = await params;
 
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Person",
-    name: siteConfig.author.name,
-    url: siteConfig.url,
-    image: siteConfig.ogImage,
-    sameAs: [
-      siteConfig.author.linkedin,
-      siteConfig.author.github,
-      `https://x.com/${siteConfig.author.twitter.replace("@", "")}`,
-      siteConfig.author.bluesky,
-    ],
-    jobTitle: "Specialist Technology Architect",
-    worksFor: {
-      "@type": "Organization",
-      name: "Equifax LATAM",
-      url: "https://www.equifax.com"
-    },
-    knowsAbout: [
-      "Google Cloud Platform",
-      "Kubernetes",
-      "Docker",
-      "Clean Architecture",
-      "Hexagonal Architecture",
-      "AI Agents",
-      "Multi-Agent Systems",
-      "Go Programming",
-      "Python",
-      "Domain-Driven Design",
-      "DevOps"
-    ],
-    description: "Specialist Technology Architect at Equifax LATAM with 10+ years of experience. Expert in cloud architecture, distributed systems, and AI agent integration."
-  };
-
-  const organizationJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    name: "Jorge Ochoa - Technical Blog",
-    url: siteConfig.url,
-    logo: siteConfig.ogImage,
-    description: "Technical blog about software architecture, AI systems, Clean Architecture patterns, and distributed systems design.",
-    founder: {
-      "@type": "Person",
-      name: siteConfig.author.name
-    },
-    sameAs: [
-      siteConfig.author.linkedin,
-      siteConfig.author.github,
-      `https://x.com/${siteConfig.author.twitter.replace("@", "")}`
-    ]
-  };
-
   return (
       <html lang={lang} suppressHydrationWarning className={`${spaceGrotesk.variable} ${archivo.variable} ${jetbrainsMono.variable}`}>
       <body className="min-h-screen antialiased transition-colors duration-300">
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange={false}>
-          {/* JSON-LD Person Schema Global */}
-          <script
-            type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-          />
-          {/* JSON-LD Organization Schema Global */}
-          <script
-            type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
-          />
+          {/* Site-wide schema.org graph: Person + WebSite (lib/structured-data.ts) */}
+          <JsonLd schema={siteGraph()} />
 
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:px-4 focus:py-2 focus:outline focus:outline-2"
+            style={{ background: "var(--bg-elevated)", color: "inherit" }}
+          >
+            {lang === "es" ? "Saltar al contenido" : "Skip to content"}
+          </a>
           <div className="relative flex min-h-screen flex-col">
             <Header lang={lang} />
-            <main className="flex-1">{children}</main>
+            <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">{children}</main>
             <Footer lang={lang} />
           </div>
           <Analytics />

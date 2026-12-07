@@ -1,13 +1,17 @@
 ---
-title: "Patrón Repository en Python con FastAPI: Guía Completa"
-description: "Implementa el patrón Repository en FastAPI con Clean Architecture y Hexagonal. Separa dominio de infraestructura, facilita testing y escala tu aplicación."
+title: "Patrón Repository en FastAPI: guía con código"
+description: "Implementa el patrón Repository en Python con FastAPI paso a paso: entidades, puertos, inyección de dependencias y tests con repositorios mock. Código completo."
+keyPoints:
+  - "El repository aísla el acceso a datos y deja la lógica de negocio testeable sin base de datos."
+  - "Devuelve entidades de dominio, nunca modelos del ORM, y no metas reglas de negocio en él."
+  - "Úsalo en dominios complejos o con varias fuentes de datos; en un CRUD simple, FastAPI directo basta."
 date: "2026-06-25"
 pillar: "arquitectura"
 tags: ["python", "fastapi", "arquitectura", "arquitectura-limpia", "hexagonal"]
 lang: "es"
 series:
   name: "Arquitectura de Software Avanzada"
-  part: 7
+  part: 5
 draft: false
 coverImage: "https://6pxof7rpjdk6gkca.public.blob.vercel-storage.com/patron-repository-python-fastapi.jpg"
 ---
@@ -63,28 +67,7 @@ El patrón Repository introduce una capa de abstracción entre tu dominio de neg
 
 **Infraestructura intercambiable**: Cambiar de PostgreSQL a MySQL, MongoDB, o incluso Redis, no afecta tu lógica de negocio.
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                    Service Layer                         │
-│              (use cases, business logic)                 │
-└────────────────────┬────────────────────────────────────┘
-                     │ depende de
-                     ▼
-┌─────────────────────────────────────────────────────────┐
-│              Repository Interface (Domain)              │
-│         abstract UserRepository:                         │
-│           async def get_by_id(id) -> User               │
-│           async def create(user) -> User                │
-│           async def update(user) -> User                │
-└────────────────────┬────────────────────────────────────┘
-                     │ implementado por
-        ┌────────────┴────────────┐
-        ▼                         ▼
-┌──────────────────┐    ┌──────────────────┐
-│  SQLRepository   │    │  MongoRepository │
-│  (PostgreSQL)    │    │  (MongoDB)       │
-└──────────────────┘    └──────────────────┘
-```
+<Diagram id="repository-layers" />
 
 ## Implementación Completa
 
@@ -1009,18 +992,6 @@ Los tests unitarios de service layer te validan que la arquitectura está sirvie
 </Steps>
 
 La señal que busco para adoptar este patrón: **"¿Puedo testear este caso de uso sin una base de datos en ejecución?"** Si la respuesta es no y la lógica no es trivial, es momento de agregar los límites.
-
-### Otros Posts de esta Serie
-
-Este post es parte 7 de **Arquitectura de Software Avanzada**:
-
-1. [Arquitectura Hexagonal en Python: Cuándo Usarla y Cuándo Es Excesiva](/blog/hexagonal-architecture-python-fastapi) — Parte 1: Introducción a Ports & Adapters
-2. [Construyendo un ERP Multi-Tenant con Arquitectura Limpia y Next.js](/blog/building-multitenant-erp-clean-architecture) — Parte 2: Caso de estudio real-world
-3. [SOLID en Microservicios: Cuándo Aplicar y Cuándo Es Excesivo](/blog/solid-en-microservicios-cuando-aplicar-y-cuando-es-excesivo) — Parte 3: Principios SOLID en contexto
-4. [Agentes IA en Kubernetes: Deploy y Escalado](/blog/agentes-ia-en-kubernetes-deploy-y-escalado) — Parte 4: Arquitectura de sistemas de agentes
-5. [Deuda Técnica en la Era de la IA: Mitos y Realidades](/blog/deuda-tecnica-en-la-era-de-la-ia-mitos-y-realidades) — Parte 5: Deuda técnica con herramientas modernas
-6. [Go para Backend de Agentes: Por Qué y Cuándo](/blog/go-para-backend-de-agentes-por-que-y-cuando) — Parte 6: Selección de tecnología
-7. **Patrón Repository en Python con FastAPI: Guía Completa** (este post) — Parte 7: Abstracción de acceso a datos
 
 ---
 

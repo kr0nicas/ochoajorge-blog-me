@@ -1,6 +1,10 @@
 ---
 title: "Agentes IA en Kubernetes: Deploy y Escalado"
 description: "Deploy sistemas multi-agente en Kubernetes. Resource management, auto-scaling y mejores prácticas para agentes IA en producción con GKE y costos controlados."
+keyPoints:
+  - "Escalar agentes por CPU o memoria se queda corto; usa tokens por segundo y largo de cola con KEDA."
+  - "Ajustar requests y limits con uso real recorta entre 60% y 80% del costo; spot VMs para batch."
+  - "Sin tracing distribuido con OpenTelemetry, depurar un agente en producción es imposible."
 date: "2026-06-04"
 pillar: "agentes-en-produccion"
 tags: ["agentes-ia", "kubernetes", "gcp", "devops"]
@@ -9,8 +13,6 @@ draft: false
 featured: false
 coverImage: "/og-images/agentes-ia-en-kubernetes-deploy-y-escalado.jpg"
 ---
-
-# Agentes IA en Kubernetes: Deploy y Escalado
 
 Los sistemas de agentes IA cambian las reglas del juego en Kubernetes. A diferencia de aplicaciones tradicionales, los agentes tienen características únicas: latencia variable, resource usage impredecible y patrones de tráfico bursty. Deployarlos en producción requiere un enfoque especial.
 

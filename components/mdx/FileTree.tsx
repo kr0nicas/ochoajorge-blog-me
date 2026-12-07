@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { ChevronRight, ChevronDown, File, Folder, FolderOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -106,12 +105,12 @@ function TreeNodeView({ node }: { node: TreeNode }) {
                 {/* Icon */}
                 {node.isDir ? (
                     open && hasChildren ? (
-                        <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[var(--brand-light)]" />
+                        <FolderOpen className="h-4 w-4 shrink-0 text-[var(--brand-light)]" />
                     ) : (
-                        <Folder className="h-3.5 w-3.5 shrink-0 text-[var(--brand-light)]" />
+                        <Folder className="h-4 w-4 shrink-0 text-[var(--brand-light)]" />
                     )
                 ) : (
-                    <File className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+                    <File className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
                 )}
 
                 {/* Name */}
@@ -126,21 +125,15 @@ function TreeNodeView({ node }: { node: TreeNode }) {
             </div>
 
             {/* Children */}
-            <AnimatePresence>
                 {open && hasChildren && (
-                    <motion.div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: "auto" }}
-                        exit={{ opacity: 0, height: 0 }}
-                        transition={{ duration: 0.15 }}
-                        className="ml-4 border-l border-[var(--border)] pl-2"
+                    <div
+                        className="anim-fade-in ml-4 border-l border-[var(--border)] pl-2"
                     >
                         {node.children.map((child, i) => (
                             <TreeNodeView key={i} node={child} />
                         ))}
-                    </motion.div>
+                    </div>
                 )}
-            </AnimatePresence>
         </div>
     );
 }

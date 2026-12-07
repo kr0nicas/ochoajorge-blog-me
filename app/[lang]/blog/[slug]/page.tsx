@@ -1,22 +1,24 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
-import { getPostBySlug, getPostSlugs } from "@/lib/posts";
+import { findPostInOtherLocale, getPostBySlug, getPostSlugs } from "@/lib/posts";
 import { compileMDXContent } from "@/lib/mdx";
 import { siteConfig, type MetadataOverride } from "@/lib/utils";
 import { PostHeader } from "@/components/blog/PostHeader";
 import { ReadingProgress } from "@/components/blog/ReadingProgress";
 import { TableOfContents } from "@/components/blog/TableOfContents";
-import { SeriesBanner } from "@/components/blog/SeriesBanner";
+import { SeriesNav } from "@/components/blog/SeriesNav";
+import { SeriesIndex } from "@/components/blog/SeriesIndex";
 import { RelatedPosts } from "@/components/blog/RelatedPosts";
 import { ReaderMode } from "@/components/blog/ReaderMode";
 import { Comments } from "@/components/blog/Comments";
 import { ReferencePanel } from "@/components/blog/ReferencePanel";
 import { CitationButton } from "@/components/blog/CitationButton";
 import { ShareButton } from "@/components/blog/ShareButton";
-import { NewsletterForm } from "@/components/shared/NewsletterForm";
-import { Github } from "lucide-react";
+import { PostSubscribe } from "@/components/blog/PostSubscribe";
+import { GitHubIcon } from "@/components/icons/BrandIcons";
 import { slugify } from "@/lib/utils";
-import { BlogPostingJsonLd, PersonJsonLd, OrganizationJsonLd } from "@/components/seo/JsonLd";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { postGraph } from "@/lib/structured-data";
 
 interface PostPageProps {
     params: Promise<{ slug: string; lang: string }>;
@@ -58,6 +60,11 @@ export async function generateMetadata({
         description: metadataDescription,
         alternates: {
             canonical: metadataCanonical,
+            // Markdown version for LLMs and readers (lib/llms.ts)
+            types: {
+                "text/markdown": `${siteConfig.url}/${lang}/blog/${post.slug}.md`,
+                "application/rss+xml": `${siteConfig.url}/${lang}/feed.xml`,
+            },
         },
         openGraph: {
             title: ogTitle,
@@ -67,16 +74,20 @@ export async function generateMetadata({
             authors: [siteConfig.author.name],
             tags: post.tags,
             url: metadataCanonical,
-            images: normalizedOgImage
-                ? [
-                      {
-                          url: normalizedOgImage,
-                          width: 1200,
-                          height: 630,
-                          alt: metadataTitle,
-                      },
-                  ]
-                : [],
+            // Omit `images` without an override: an explicit [] suppresses
+            // the file-convention opengraph-image and leaves posts without og:image.
+            ...(normalizedOgImage
+                ? {
+                      images: [
+                          {
+                              url: normalizedOgImage,
+                              width: 1200,
+                              height: 630,
+                              alt: metadataTitle,
+                          },
+                      ],
+                  }
+                : {}),
         },
         twitter: {
             card: "summary_large_image",
@@ -91,13 +102,20 @@ export default async function PostPage({ params }: PostPageProps) {
     const { slug, lang } = await params;
     const post = getPostBySlug(slug, lang);
 
-    if (!post) notFound();
+    if (!post) {
+        // /en/blog/<spanish-slug> and the reverse: send readers and crawlers
+        // to the post in the language it was written in instead of a 404.
+        const elsewhere = findPostInOtherLocale(slug, lang);
+        if (elsewhere) permanentRedirect(elsewhere);
+        notFound();
+    }
 
     const { content } = await compileMDXContent(post.content);
     const seriesSlug = post.series ? slugify(post.series.name) : undefined;
 
     // Normalize OG image for JSON-LD
-    const ogImage = post.coverImage ?? post.ogImage ?? siteConfig.ogImage;
+    const ogImage =
+        post.coverImage ?? post.ogImage ?? `${siteConfig.url}/${lang}/blog/${post.slug}/opengraph-image`;
     const normalizedOgImage =
         ogImage && !ogImage.startsWith("http")
             ? new URL(ogImage.startsWith("/") ? ogImage : `/${ogImage}`, siteConfig.url).toString()
@@ -107,45 +125,8 @@ export default async function PostPage({ params }: PostPageProps) {
 
     return (
         <>
-            {/* JSON-LD Structured Data for AI Agents */}
-            <BlogPostingJsonLd
-                title={post.title}
-                description={post.description}
-                url={`${siteConfig.url}/${lang}/blog/${post.slug}`}
-                datePublished={post.date}
-                dateModified={post.date}
-                author={{
-                    name: siteConfig.author.name,
-                    url: siteConfig.url,
-                }}
-                image={normalizedOgImage}
-                tags={post.tags}
-                seriesName={post.series?.name}
-                seriesPart={post.series?.part}
-            />
-
-            {/* Author Person Schema */}
-            <PersonJsonLd
-                name={siteConfig.author.name}
-                url={siteConfig.url}
-                jobTitle="Specialist Technology Architect"
-                worksFor={{
-                    name: "Equifax LATAM",
-                    url: "https://www.equifax.com/latam"
-                }}
-            />
-
-            {/* Organization Schema */}
-            <OrganizationJsonLd
-                name="Jorge Ochoa"
-                url={siteConfig.url}
-                description="Personal blog about software architecture, AI systems, and clean code patterns"
-                logo={siteConfig.ogImage}
-                sameAs={[
-                    siteConfig.author.github,
-                    siteConfig.author.linkedin
-                ]}
-            />
+            {/* schema.org graph: article, breadcrumb, series, author (lib/structured-data.ts) */}
+            <JsonLd schema={postGraph(post, isSpanish ? "es" : "en", normalizedOgImage)} />
 
             {/* Reading progress bar */}
             <ReadingProgress />
@@ -162,6 +143,14 @@ export default async function PostPage({ params }: PostPageProps) {
                         <div className="mx-auto max-w-3xl">
                             <PostHeader post={post} lang={lang} />
 
+                            {post.series && (
+                                <SeriesNav
+                                    seriesName={post.series.name}
+                                    currentSlug={post.slug}
+                                    lang={lang}
+                                />
+                            )}
+
                             <div className="xl:hidden" data-reader-hide>
                                 <TableOfContents lang={lang} variant="mobile" />
                             </div>
@@ -171,16 +160,16 @@ export default async function PostPage({ params }: PostPageProps) {
                                 id="article-content"
                                 className="prose-blog prose max-w-none"
                             >
-                                {post.series && (
-                                    <SeriesBanner
-                                        series={post.series}
-                                        currentSlug={post.slug}
-                                        lang={lang}
-                                    />
-                                )}
-
                                 {content}
-                           </div>
+                            </div>
+
+                            {post.series && (
+                                <SeriesIndex
+                                    seriesName={post.series.name}
+                                    currentSlug={post.slug}
+                                    lang={lang}
+                                />
+                            )}
 
                             <ReferencePanel
                                 lang={lang as "es" | "en"}
@@ -193,23 +182,8 @@ export default async function PostPage({ params }: PostPageProps) {
                             {/* Related Posts */}
                             <RelatedPosts currentPost={post} lang={lang} />
 
-                            {/* Newsletter — compact */}
-                            <section className="mt-16 rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-6">
-                                <p className="mb-1 font-mono text-sm text-[var(--brand)]">
-                                    {"// newsletter"}
-                                </p>
-                                <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
-                                    {isSpanish
-                                        ? "¿Te sirvió este artículo?"
-                                        : "Was this article useful?"}
-                                </h2>
-                                <p className="mt-1 mb-4 text-sm text-[var(--text-secondary)]">
-                                    {isSpanish
-                                        ? "Recibe los siguientes en tu inbox. Sin spam, cancela cuando quieras."
-                                        : "Get the next ones in your inbox. No spam, unsubscribe anytime."}
-                                </p>
-                                <NewsletterForm lang={lang} variant="compact" />
-                            </section>
+                            {/* Newsletter (one field) + visible RSS */}
+                            <PostSubscribe lang={lang} type={post.type} />
 
                             {/* Discussion */}
                             <Comments lang={lang} />
@@ -245,7 +219,7 @@ export default async function PostPage({ params }: PostPageProps) {
                                         rel="noopener noreferrer"
                                         className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-2 text-sm text-[var(--text-secondary)] transition-all duration-200 hover:border-[var(--brand)] hover:text-[var(--brand-light)] no-underline"
                                     >
-                                        <Github className="h-4 w-4" />
+                                        <GitHubIcon className="h-4 w-4" />
                                         {isSpanish ? "Abrir en GitHub" : "Open on GitHub"}
                                     </a>
                                 </div>

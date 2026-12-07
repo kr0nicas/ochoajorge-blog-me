@@ -1,6 +1,10 @@
 ---
 title: "Innova IA en Producción: Monitorabilidad y Observabilidad de Sistemas Multi-Agente"
 description: "OpenTelemetry en GCP para sistemas multi-agente IA: tracing distribuido, métricas production-ready y patrones de observabilidad para SREs."
+keyPoints:
+  - "Al instrumentar con OpenTelemetry apareció que 12% de las tareas entraban en loops de 4 o más correcciones."
+  - "La latencia promedio se veía bien (3.2 s) mientras el p95 llegaba a 18 s: mira percentiles."
+  - "Trata el costo por tarea como métrica de primera clase; el p95 puede ser 7 veces el promedio."
 date: "2026-07-09"
 pillar: "agentes-en-produccion"
 tags: ["agentes-ia", "observabilidad", "opentelemetry", "kubernetes", "sre"]
@@ -10,7 +14,7 @@ featured: false
 coverImage: "/og-images/innova-ia-produccion-monitorabilidad-observabilidad-sistemas-multi-agente.jpg"
 series:
   name: "Arquitectura de Software Avanzada"
-  part: 2
+  part: 9
 resources:
   - label: "OpenTelemetry Go SDK — Documentación Oficial"
     url: "https://opentelemetry.io/docs/instrumentation/go/"
@@ -880,7 +884,7 @@ La monitorabilidad y observabilidad de sistemas multi-agente no es un problema d
 OpenTelemetry en GCP provee las herramientas necesarias para construir una capa de observabilidad production-ready para sistemas multi-agente. La clave está en instrumentar las **decisiones**, no solo las ejecuciones. Cada llamada LLM, cada invocación de tool, cada criterio de validación — todo debe ser observable y medible.
 
 <Callout type="note" title="Próximos Pasos">
-  Este post es parte 2 de la serie "Arquitectura de Software Avanzada". En el siguiente post, exploraremos estrategias de cost optimization específicas para sistemas multi-agente, incluyendo caching inteligente, batching de requests, y técnicas de prompt engineering para reducir token consumption.
+  Este post es parte 9 de la serie "Arquitectura de Software Avanzada". En el siguiente post, exploraremos estrategias de cost optimization específicas para sistemas multi-agente, incluyendo caching inteligente, batching de requests, y técnicas de prompt engineering para reducir token consumption.
 </Callout>
 
 La próxima vez que tu sistema multi-agente falle en producción, ¿tendrás los traces necesarios para entender qué salió mal? ¿O volverás a revisar logs que dicen "completado con éxito" mientras el output está roto?
@@ -893,6 +897,6 @@ La observabilidad no es un lujo — es un requisito para operar sistemas multi-a
 
 **Posts Relacionados:**
 
-- [Go para Backend de Agentes: Por Qué y Cuándo](/es/blog/go-para-backend-de-agentes-por-que-y-cuando) — Parte 1 de esta serie, donde exploramos por qué Go es ideal para backend de agentes
+- [Go para Backend de Agentes: Por Qué y Cuándo](/es/blog/go-para-backend-de-agentes-por-que-y-cuando) — Donde exploramos por qué Go es ideal para backend de agentes
 - [Observabilidad para Sistemas de IA: Trazas, Spans y el No-Determinismo](/es/blog/observabilidad-sistemas-ia-trazas-opentelemetry) — Deep dive específico en tracing para LLMs
 - [Agentes IA en Kubernetes: Deploy y Escalado](/es/blog/agentes-ia-en-kubernetes-deploy-y-escalado) — Guía práctica para desplegar sistemas multi-agente en GKE

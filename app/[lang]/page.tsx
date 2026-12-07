@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { CoverArt } from "@/components/blog/CoverArt";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
@@ -73,12 +73,7 @@ export default async function HomePage({
   return (
     <>
       {/* ── Hero `$ whoami` ─────────────────────────────────────── */}
-      <Hero
-        githubUrl={siteConfig.author.github}
-        linkedinUrl={siteConfig.author.linkedin}
-        blueskyUrl={siteConfig.author.bluesky}
-        dict={dict.hero}
-      />
+      <Hero dict={dict.hero} />
 
       {/* ── Featured post — big OG artwork ──────────────────────── */}
       {/* Rendered statically (no AnimatedSection): this is the page's LCP
@@ -97,14 +92,12 @@ export default async function HomePage({
                 aria-hidden="true"
                 className="no-underline"
               >
-                <Image
-                  src={`/${lang}/blog/${heroPost.slug}/opengraph-image`}
-                  alt=""
-                  width={1200}
-                  height={630}
+                <CoverArt
+                  post={heroPost}
+                  lang={lang}
                   priority
                   sizes="(max-width: 1024px) 100vw, 620px"
-                  className="aspect-[1200/630] h-full w-full object-cover"
+                  className="h-full"
                 />
               </Link>
               <div className="flex flex-col justify-center p-6 lg:pl-0 lg:pr-8">
@@ -159,7 +152,7 @@ export default async function HomePage({
                 className="group hidden items-center gap-1.5 text-sm font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--brand-light)] sm:flex"
               >
                 {isSpanish ? "Ver todos" : "View all"}
-                <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+                <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
               </Link>
             </div>
           </AnimatedSection>
@@ -178,7 +171,7 @@ export default async function HomePage({
               className="flex items-center gap-1.5 text-sm font-medium text-[var(--brand-light)]"
             >
               {isSpanish ? "Ver todos los artículos" : "View all articles"}
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-4 w-4" />
             </Link>
           </AnimatedSection>
         </section>
@@ -224,7 +217,7 @@ export default async function HomePage({
               className="group/link mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--brand-light)] transition-opacity hover:opacity-80"
             >
               {isSpanish ? "Más sobre mí" : "More about me"}
-              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover/link:translate-x-0.5" />
+              <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover/link:translate-x-0.5" />
             </Link>
           </div>
         </AnimatedSection>

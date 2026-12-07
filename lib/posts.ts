@@ -1,11 +1,46 @@
 import fs from "fs";
 import path from "path";
 import matter from "gray-matter";
-import readingTime from "reading-time";
 import type { Post, PostWithContent } from "./types";
 import { isPillarId, type PillarId } from "./pillars";
+import { isEditorialLineId, type EditorialLineId } from "./editorial-lines";
+import { normalizeTags } from "./tags";
+import { computeReadingStats } from "./post-markdown";
+import postRedirects from "../config/post-redirects.json";
 
 const BASE_POSTS_DIR = path.join(process.cwd(), "content/posts");
+
+/** Editorial timezone: a post dated "YYYY-MM-DD" goes live at 00:00 in this zone. */
+const PUBLISH_TIMEZONE = "America/El_Salvador";
+
+/** Today's date in the editorial timezone, as "YYYY-MM-DD". */
+export function todayInPublishTimezone(now: Date = new Date()): string {
+    return new Intl.DateTimeFormat("en-CA", {
+        timeZone: PUBLISH_TIMEZONE,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+    }).format(now);
+}
+
+/**
+ * A post with `draft: false` and a future `date` is scheduled: it stays hidden
+ * in production until that date arrives (a daily rebuild releases it).
+ */
+export function isScheduled(date: unknown, now: Date = new Date()): boolean {
+    // Unquoted YAML dates arrive as Date objects; quoted ones as strings.
+    const iso = date instanceof Date ? date.toISOString() : date;
+    if (typeof iso !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return false;
+    return iso.slice(0, 10) > todayInPublishTimezone(now);
+}
+
+
+/** Normalize a YAML date (Date object or string) to "YYYY-MM-DD". */
+function toIsoDate(value: unknown): string | undefined {
+    if (value instanceof Date) return value.toISOString().slice(0, 10);
+    if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10);
+    return undefined;
+}
 
 /**
  * Get all post slugs for a specific locale.
@@ -43,22 +78,30 @@ export function getPostBySlug(slug: string, locale: string = "es"): PostWithCont
     const raw = fs.readFileSync(filePath, "utf-8");
     const { data, content } = matter(raw);
 
-    if (data.draft && process.env.NODE_ENV === "production") return null;
+    if (process.env.NODE_ENV === "production" && (data.draft || isScheduled(data.date))) return null;
 
-    const stats = readingTime(content);
+    const lang = locale === "en" ? "en" : "es";
+    const stats = computeReadingStats(content, lang);
+    const keyPoints = Array.isArray(data.keyPoints)
+        ? data.keyPoints.map((point: unknown) => String(point ?? "").trim()).filter(Boolean)
+        : undefined;
 
     return {
         slug,
         title: data.title ?? slug,
         description: data.description ?? "",
         date: data.date ?? new Date().toISOString().split("T")[0],
-        tags: Array.isArray(data.tags) ? data.tags : [],
+        tags: normalizeTags(data.tags),
         draft: data.draft ?? false,
         pillar: isPillarId(data.pillar) ? data.pillar : undefined,
+        type: isEditorialLineId(data.type) ? data.type : undefined,
         coverImage: data.coverImage,
-        readingTime: Math.ceil(stats.minutes),
+        readingTime: stats.minutes,
+        wordCount: stats.words,
+        keyPoints: keyPoints?.length ? keyPoints : undefined,
+        updated: toIsoDate(data.updated),
         content,
-        lang: locale as "es" | "en",
+        lang,
         featured: data.featured ?? false,
         series: data.series ? {
             name: data.series.name,
@@ -82,7 +125,29 @@ export function getPostBySlug(slug: string, locale: string = "es"): PostWithCont
  * Get all posts for a locale, sorted by date with featured boost.
  * Featured posts get a 30-day boost in sorting, but very recent non-featured posts can outrank old featured posts.
  */
+/**
+ * In production the content folder never changes at runtime, so the parsed and
+ * sorted list is cached per locale. The key includes today's date in the
+ * editorial timezone so scheduled posts are released when their day starts.
+ * In development every call re-reads the files to pick up edits.
+ */
+const postsCache = new Map<string, Post[]>();
+
 export function getAllPosts(locale: string = "es"): Post[] {
+    if (process.env.NODE_ENV !== "production") return readAllPosts(locale);
+    const today = todayInPublishTimezone();
+    const key = `${locale}:${today}`;
+    const cached = postsCache.get(key);
+    if (cached) return cached;
+    const posts = readAllPosts(locale);
+    for (const stale of postsCache.keys()) {
+        if (!stale.endsWith(`:${today}`)) postsCache.delete(stale);
+    }
+    postsCache.set(key, posts);
+    return posts;
+}
+
+function readAllPosts(locale: string): Post[] {
     const FEATURED_BOOST_MS = 30 * 24 * 60 * 60 * 1000; // 30 days in milliseconds
 
     return getPostSlugs(locale)
@@ -154,4 +219,28 @@ export function getAllSeries(locale: string = "es"): string[] {
  */
 export function getPostsByPillar(pillarId: PillarId, locale: string = "es"): Post[] {
     return getAllPosts(locale).filter((post) => post.pillar === pillarId);
+}
+
+/**
+ * Get posts of one editorial line (frontmatter `type`) for a locale.
+ */
+export function getPostsByType(type: EditorialLineId, locale: string = "es"): Post[] {
+    return getAllPosts(locale).filter((post) => post.type === type);
+}
+
+/**
+ * Where a post URL that does not exist in `locale` should go instead.
+ *
+ * Old language switchers produced /en/blog/<spanish-slug> (and the reverse),
+ * which Search Console reports as 404. If the slug, or its renamed version in
+ * config/post-redirects.json, is a published post in the other locale, this
+ * returns that post's path so the page can 308 there. Returns null otherwise.
+ */
+export function findPostInOtherLocale(slug: string, locale: string): string | null {
+    const other = locale === "en" ? "es" : "en";
+    const renamed = (postRedirects as Record<string, Record<string, string>>)[other]?.[slug];
+    for (const candidate of renamed ? [renamed, slug] : [slug]) {
+        if (getPostBySlug(candidate, other)) return `/${other}/blog/${candidate}`;
+    }
+    return null;
 }

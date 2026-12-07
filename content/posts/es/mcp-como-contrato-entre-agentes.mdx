@@ -1,10 +1,14 @@
 ---
 title: "MCP como Contrato entre Agentes"
 description: "MCP es el protocolo que define cómo los agentes IA se conectan a herramientas. Aprende a crear contratos confiables entre modelos y sistemas externos."
+keyPoints:
+  - "MCP convierte cada herramienta en un contrato con schema: si rompes el schema, el build falla antes de producción."
+  - "Agregar una tool se reduce a declarar el schema, implementarla y desplegar; el agente la descubre solo."
+  - "Nombra cada tool con verbo y objeto claros: search_posts dice más que find."
 date: "2026-05-28"
 pillar: "agentes-en-produccion"
 coverImage: "https://cdn.jsdelivr.net/gh/kr0nicas/ochoajorge-blog-me@og-images/mcp-como-contrato-agentes.jpg"
-tags: ["agentes-ia", "ingenieria-software", "mcp"]
+tags: ["agentes-ia", "arquitectura", "ingenieria-software", "mcp"]
 lang: "es"
 draft: false
 featured: false
@@ -130,6 +134,19 @@ Cliente (Agente)          MCP Server
 
 La ventaja es que el agente nunca necesita saber cómo está implementada la herramienta. Solo necesita conocer su contrato. El servidor puede cambiar su implementación interna sin afectar al cliente — igual que una API REST puede cambiar su backend sin afectar a sus consumidores.
 
+Por debajo, los mensajes son JSON-RPC 2.0, así que se pueden leer, interceptar y reproducir como cualquier llamada de API. El transporte cambia según dónde corre el server:
+
+- **stdio**: el cliente lanza el server como proceso local. Es lo habitual en desarrollo y en herramientas de escritorio.
+- **HTTP (Streamable HTTP)**: para servers remotos compartidos entre equipos o servicios en producción.
+
+### Tres propiedades que da el contrato
+
+**Descubribilidad.** El agente no necesita que le expliques qué puede hacer: lo descubre con `tools/list`. Añades una tool al server y el agente la tiene disponible sin tocar su configuración.
+
+**Versionabilidad.** El server declara su versión y la del protocolo. Puedes deprecar tools de forma controlada, igual que deprecas endpoints de una API.
+
+**Auditabilidad.** Cada llamada es un mensaje JSON explícito. Depurar un agente con MCP se parece más a depurar una API que a desenterrar logs de un modelo.
+
 ## Sin MCP vs Con MCP
 
 La diferencia no es teórica. Es la diferencia entre un sistema que evoluciona y uno que se fossiliza.
@@ -230,6 +247,23 @@ mcp-blog-server/
 ```
 
 Separar tools por dominio facilita el testing y la evolución independiente de cada área funcional. Cada tool se puede mockear y probar en aislamiento sin levantar el servidor completo.
+
+### Conectarlo a un cliente
+
+Los clientes compatibles con MCP (IDEs, asistentes de escritorio, agentes propios construidos con los SDK oficiales) registran un server con una entrada de configuración:
+
+```json
+{
+  "mcpServers": {
+    "blog-server": {
+      "command": "node",
+      "args": ["/ruta/al/mcp-blog-server/dist/index.js"]
+    }
+  }
+}
+```
+
+A partir de ahí, el cliente puede buscar posts, crear borradores o publicar sin que tengas que explicarle cómo funciona cada operación. El server es el vocabulario; el contrato, la gramática.
 
 ## Lecciones Aprendidas
 

@@ -1,6 +1,10 @@
 ---
 title: "Observabilidad para Sistemas de IA: Trazas, Spans y el Problema del No-Determinismo"
 description: "OpenTelemetry aplicado a agentes LLM: cómo trazas y spans resuelven el no-determinismo y por qué los dashboards clásicos no son suficientes para IA."
+keyPoints:
+  - "Un agente puede fallar en el 8% de las ejecuciones sin lanzar una sola excepción."
+  - "Monitorea decisiones además de errores: trazas de razonamiento con spans de OpenTelemetry."
+  - "La observabilidad es parte de la definición de que el sistema funciona, desde el primer día."
 date: "2026-04-05"
 pillar: "agentes-en-produccion"
 tags: ["agentes-ia", "ingenieria-software"]
@@ -47,18 +51,7 @@ OpenTelemetry, el estándar de observabilidad distribuida, ya tiene un modelo qu
 - Un **span** representa una unidad de trabajo dentro de ese trace (ej: "llamada al modelo", "invocación de tool", "síntesis final").
 - Los spans pueden tener **atributos** (el prompt usado, el modelo, los tokens consumidos) y **eventos** (cuándo se invocó una tool, qué devolvió).
 
-```
-Trace: generar_post(topic="MCP")
-├── Span: orchestrator.plan          [200ms]
-│   └── attr: plan=[research, draft, seo]
-├── Span: worker.research            [3200ms]
-│   ├── Span: tool.search_web        [800ms]
-│   └── attr: sources=3, tokens=1240
-├── Span: worker.draft               [4100ms]
-│   └── attr: tokens=2800, model=claude-opus-4-6
-└── Span: worker.seo_review          [900ms]
-    └── attr: issues=2, score=87
-```
+<Diagram id="otel-trace-waterfall" caption="Cada barra es un span: dónde empezó, cuánto duró y qué atributos guardó." />
 
 Con este árbol de spans, cuando el output es incorrecto puedo ir directo al span sospechoso, ver exactamente qué prompt recibió el modelo y qué devolvió, y reproducir el problema de forma aislada.
 

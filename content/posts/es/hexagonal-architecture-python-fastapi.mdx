@@ -1,6 +1,10 @@
 ---
-title: "Arquitectura Hexagonal en Python: Cuándo Usarla y Cuándo Es Excesiva"
-description: "Un análisis práctico de la arquitectura Ports & Adapters en servicios Python FastAPI — patrones reales, trade-offs, y la respuesta honesta a '¿realmente necesito esto?'"
+title: "Arquitectura hexagonal en Python con FastAPI"
+description: "Qué es la arquitectura hexagonal (puertos y adaptadores), un ejemplo completo en Python con FastAPI, sus trade-offs reales y cuándo conviene usarla en tu API."
+keyPoints:
+  - "La arquitectura hexagonal es una herramienta: úsala cuando la estructura extra se paga sola."
+  - "Sirve en dominios centrales, servicios con varios adaptadores y equipos de 3 o más; sobra en MVPs y CRUDs internos."
+  - "La señal: si no puedes probar un caso de uso no trivial sin base de datos, agrega los límites."
 date: "2026-02-20"
 pillar: "arquitectura"
 tags: ["arquitectura", "python"]
@@ -27,16 +31,7 @@ Alistair Cockburn la nombró en 2005. La idea es simple:
 
 El hexágono es solo una metáfora visual. Lo que importa es la **regla de dependencia**: los adaptadores dependen de los puertos, nunca al revés.
 
-```
-           ┌─────────────────────────┐
-HTTP ──────►  Puerto (Entrada)       │
-           │                         │
-           │    Núcleo de Aplicación │
-           │    (Python Puro)        │
-           │                         │
-           │  Puerto (Salida) ◄── DB │
-           └─────────────────────────┘
-```
+<Diagram id="hexagonal-ports" />
 
 ## Un Ejemplo Real con FastAPI
 

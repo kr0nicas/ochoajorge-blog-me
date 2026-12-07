@@ -1,11 +1,16 @@
 ---
 title: "Plataforma de IA con RAG real: Go, pgvector y PageRank semántico en 7 días"
 description: "Construí una plataforma de IA con RAG, embeddings semánticos, PageRank iterativo y visualización en tiempo real usando Go 1.22 y pgvector en 7 días."
+keyPoints:
+  - "Una plataforma RAG en Go con pgvector, construida en 7 días, con fallback y timeout en cada proveedor."
+  - "Los embeddings forman un grafo de similitud, y PageRank sobre ese grafo ordena por relevancia semántica."
+  - "OffscreenCanvas con Web Workers evita que el navegador se congele al dibujar grafos grandes."
 date: "2026-03-17"
 pillar: "agentes-en-produccion"
 tags: ["agentes-ia", "arquitectura", "go", "pgvector", "rag"]
 lang: "es"
 coverImage: "https://6pxof7rpjdk6gkca.public.blob.vercel-storage.com/og-7dias-reto-1mt.webp"
+type: "bitacora"
 draft: false
 featured: true
 resources:
@@ -16,8 +21,6 @@ resources:
   - label: "UMAP: Uniform Manifold Approximation and Projection"
     url: "https://umap-learn.readthedocs.io/"
 ---
-
-# Plataforma de IA con RAG real: Go, pgvector y PageRank semántico en 7 días
 
 ¿Cuánto tardas en construir una plataforma de IA de producción desde cero? La respuesta honesta depende de cuántas dependencias ocultas estés dispuesto a aceptar, cuántos servicios externos quieres mantener, y si realmente entiendes lo que pasa dentro de la caja negra que llamas "búsqueda semántica". Yo me hice esas preguntas hace una semana — y decidí responderlas con código.
 
@@ -355,6 +358,9 @@ El patrón Hub es un ejemplo clásico de cómo Go maneja concurrencia sin locks 
 Si quieres profundizar en cómo implementé el sistema de [memoria semántica con pgvector](/es/blog/hexagonal-architecture-python-fastapi), el post anterior cubre los patrones de arquitectura que informaron estas decisiones.
 
 ¿Qué parte de esta arquitectura te genera más preguntas? 👇
+
+
+Para llevar este enfoque a escala (índices, particionado y sharding multi-tenant con pgvector), revisa [RAG con pgvector: Arquitectura a Escala](/es/blog/rag-con-pgvector-arquitectura-a-escala).
 
 ---
 

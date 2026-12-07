@@ -1,66 +1,44 @@
-# Calendario de Publicación — Semana del 2026-08-10
+# Calendario Semanal de Contenido — Semana del 9 de Noviembre, 2026
 
-**Generado por:** Sistema de contenido semanal (cron)
-**Rama:** `content/agentes-produccion-2026-08` (base `origin/develop`)
-**Cadencia:** martes / jueves / sábado, 08:00 CST (14:00 UTC)
+> **Consolidación 2026-11-12.** Del 8-sep al 12-nov ningún post llegó a producción: el token
+> de `gh` usado por los crons no tenía `pull_requests: write` (corregido el 12-nov en
+> `hosts.yml`). Este release publica de una vez los 23 posts atrasados (8-sep a 12-nov).
+> Shopify, Notion y GitHub (semana del 1-sep) siguen en `draft: true` sin fecha.
 
----
+## Tema de la semana: dónde vive el control en un sistema de agentes
 
-## Post 1 — Martes 2026-08-11
-**Título:** Agentes IA en Producción: La Infraestructura Dedicada de Stripe para Compliance Financiero
-**Tipo:** Case study analysis (real, en producción)
-**Serie:** Construyendo con IA: Lo que nadie te dice — Parte 9
-**Pillar:** `agentes-en-produccion`
-**Foco:** Por qué los agentes necesitan su propio serving layer (network-bound vs compute-bound), ReAct, prompt caching (-60% costo), 100+ agentes en <1 año.
-**Métricas clave:** USD 1.4B volumen anual · 26% menos tiempo de review · 96%+ helpfulness · humanos en control.
-**Archivo:** `content/posts/es/agentes-ia-en-produccin-la-infraestructura-dedicada-de-stripe-para-compliance-financiero.mdx`
-**Descripción SEO:** 154 caracteres ✅
-**Tags:** `agentes-ia`, `produccion`, `infraestructura`, `compliance`, `observabilidad`
-**Estado:** `draft: true`
+| # | Fecha | Slug | Título | Serie | Parte | Pillar |
+|---|-------|------|--------|-------|-------|--------|
+| 1 | 2026-11-10 | `ruteo-en-cascada-para-agentes-el-70-por-ciento-de-u-mobile-que-nunca-toca-un-llm` | Ruteo en Cascada para Agentes: El 70 por Ciento de U Mobile que Nunca Toca un LLM | Construyendo con IA: Lo que nadie te dice | 26 | agentes-en-produccion |
+| 2 | 2026-11-12 | `ai-sdlc-en-verisk-5-agentes-sin-orquestador-y-un-humano-en-cada-frontera` | AI-SDLC en Verisk: 5 Agentes sin Orquestador y un Humano en Cada Frontera | Arquitectura de Software Avanzada | 26 | agentes-en-produccion |
+| 3 | 2026-11-14 | `agentes-multi-tenant-silo-pool-o-bridge-y-por-que-axonius-eligio-silo` | Agentes Multi-Tenant: Silo, Pool o Bridge y Por Qué Axonius Eligió Silo | Arquitectura de Software Avanzada | 27 | seguridad |
 
-## Post 2 — Jueves 2026-08-13
-**Título:** Agentes de Ingeniería Autónomos: Cómo monday.com Corre Morphex en Producción
-**Tipo:** Technical deep-dive (real, en producción)
-**Serie:** Arquitectura de Software Avanzada — Parte 13
-**Pillar:** `construir-con-ia`
-**Foco:** Agentes autónomos en SaaS enterprise sobre EKS (1 pod/sesión, KEDA), Guardrails como reviewer automático, evals en 2 capas, auto-merge por confianza compuesta.
-**Métricas clave:** 19/20 PRs auto-merge · ~3/4 merges sin edición humana · revert rate bajos dígitos · throughput PR +50%.
-**Archivo:** `content/posts/es/agentes-de-ingeniera-autnomos-cmo-mondaycom-corre-morphex-en-produccin.mdx`
-**Descripción SEO:** 152 caracteres ✅
-**Tags:** `agentes-ia`, `ingenieria-software`, `automatizacion`, `kubernetes`, `observabilidad`
-**Estado:** `draft: true`
+## Foco de cada post
 
-## Post 3 — Sábado 2026-08-15
-**Título:** Agentic AI Operacional con pgvector: La Arquitectura de UNACEM sobre watsonx Orchestrate
-**Tipo:** Pattern tutorial / case study LATAM (real, en producción)
-**Serie:** Arquitectura de Software Avanzada — Parte 14
-**Pillar:** `arquitectura`
-**Foco:** Agentes IA operacionales en WhatsApp con grounding en conocimiento enterprise vía pgvector + PostgreSQL; caso industrial LATAM (Perú).
-**Métricas clave:** -40% tiempo de espera en planta · 5 países · 40+ subsidiarias · blueprint replicable.
-**Archivo:** `content/posts/es/agentic-ai-operacional-con-pgvector-la-arquitectura-de-unacem-sobre-watsonx-orchestrate.mdx`
-**Descripción SEO:** 155 caracteres ✅
-**Tags:** `agentes-ia`, `pgvector`, `watsonx-orchestrate`, `arquitectura`, `latam`
-**Estado:** `draft: true`
+1. **U Mobile (ruteo en cascada)**: el helpdesk agéntico AiDaH resuelve ~70% de las peticiones con reglas determinísticas, ~20% con un clasificador ligero y solo ~10% con el orquestador completo. El post cubre el chequeo de seguridad previo al ruteo, las plantillas de prompt como contrato de entrada y un router hexagonal en Go con deadlines, umbrales y métricas por nivel. Resultado: tickets −84.5% en aprovisionamiento.
+
+2. **Verisk (AI-SDLC)**: cinco agentes por etapa (Requirements, Grooming, Developer, Code Review, QA) sin orquestador central. Las transiciones de Jira funcionan como bus de eventos y hay un gate humano obligatorio en cada frontera. Temas: coreografía vs orquestación, cascada de errores, auditoría SOX como subproducto y QA en dos pasos. Aceptación >90% y costo por story point 20-30% menor, incluyendo cómputo.
+
+3. **Axonius (multi-tenant)**: pool vs bridge (Cedar + interceptor STS) vs silo. Axonius eligió silo para heredar su modelo de tenancy existente: runtime y ENI por cliente, JWT de impersonación de corta vida y tope de tokens aplicado vía IAM-deny. Incluye un guard de presupuesto de tokens en Go que falla cerrado y una matriz de decisión.
+
+## Fuentes
+
+- https://aws.amazon.com/blogs/machine-learning/how-u-mobile-built-agentic-telco-operations-with-amazon-bedrock-agentcore/ (04-nov-2026)
+- https://aws.amazon.com/blogs/industries/reinventing-software-delivery-with-ai-sdlc-on-amazon-bedrock-agentcore/ (05-nov-2026)
+- https://aws.amazon.com/blogs/machine-learning/how-axonius-built-secure-multi-tenant-ai-agents-on-bedrock-agentcore/ (18-ago-2026)
+
+## Cron Jobs de Publicación
+
+| Post | Fecha | Acción |
+|------|-------|--------|
+| U Mobile | 2026-11-10 09:00 CST | `draft: false` + build + commit + push + PR a develop |
+| Verisk | 2026-11-12 09:00 CST | `draft: false` + build + commit + push + PR a develop |
+| Axonius | 2026-11-14 09:00 CST | `draft: false` + build + commit + push + PR a develop |
+
+Rama: `content/semana-nov09-agentes-produccion` (desde `origin/develop`)
+
+**Dependencia:** el post 3 enlaza a Bayer ADE y Eon (rama `content/semana-nov02-agentes-produccion`, aún sin merge a develop). Mergear nov02 antes que nov09 para evitar enlaces 404.
 
 ---
 
-## Fuentes de noticia (todas reales, verificadas)
-- https://aws.amazon.com/blogs/machine-learning/production-grade-ai-agents-for-financial-compliance-lessons-from-stripe/
-- https://aws.amazon.com/blogs/machine-learning/ai-teammates-how-monday-com-runs-production-ai-agents-on-amazon-bedrock/
-- https://www.ibm.com/new/product-blog/how-an-industrial-powerhouse-unacem-modernized-operations-with-agentic-ai
-
-## Justificación de selección
-1. **Stripe** — El caso más documentado de *infraestructura dedicada* para agentes (no reutilizar serving de ML). Lección de harness > modelo.
-2. **monday.com** — Agentes de ingeniería autónomos en un SaaS enterprise real (no greenfield). Playbook de guardrails + evals + auto-merge.
-3. **UNACEM** — Caso LATAM raro en la literatura, usa **pgvector** (stack del autor), canal WhatsApp y grounding en conocimiento propio.
-
-Los tres son producción real, no demos, con métricas concretas y citadas.
-
-## Cron jobs de publicación
-Ver `docs/publishing-cron-jobs.md` y `.github/workflows/publish-weekly-posts.yml`.
-
-| Fecha publicación (CST) | Cron (UTC)        | Job ID                         | Post |
-|--------------------------|------------------|--------------------------------|------|
-| 2026-08-11 08:00         | `0 14 11 8 *`    | `weekly-post-1-2026-08-11`     | Stripe |
-| 2026-08-13 08:00         | `0 14 13 8 *`    | `weekly-post-2-2026-08-13`     | monday.com |
-| 2026-08-15 08:00         | `0 14 15 8 *`    | `weekly-post-3-2026-08-15`     | UNACEM |
+*Generado por Hermes Agent el 2026-11-09.*
