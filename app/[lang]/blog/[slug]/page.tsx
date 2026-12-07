@@ -19,6 +19,7 @@ import { GitHubIcon } from "@/components/icons/BrandIcons";
 import { slugify } from "@/lib/utils";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { postGraph } from "@/lib/structured-data";
+import { postLanguageAlternates } from "@/lib/post-translations";
 
 interface PostPageProps {
     params: Promise<{ slug: string; lang: string }>;
@@ -60,6 +61,8 @@ export async function generateMetadata({
         description: metadataDescription,
         alternates: {
             canonical: metadataCanonical,
+            // hreflang only for declared translations (config/post-translations.json)
+            languages: postLanguageAlternates(post.slug, lang),
             // Markdown version for LLMs and readers (lib/llms.ts)
             types: {
                 "text/markdown": `${siteConfig.url}/${lang}/blog/${post.slug}.md`,

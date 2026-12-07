@@ -4,12 +4,11 @@ import { siteConfig } from "@/lib/utils";
 import { slugify } from "@/lib/utils";
 import { PILLARS } from "@/lib/pillars";
 import { EDITORIAL_LINES } from "@/lib/editorial-lines";
+import { MIN_POSTS_PER_INDEXED_TAG } from "@/lib/tags";
 
 const BASE_URL = siteConfig.url;
 const LOCALES = ["es", "en"] as const;
 
-/** Minimum posts a tag archive needs before it earns a place in the sitemap. */
-const MIN_POSTS_PER_TAG = 2;
 
 export default function sitemap(): MetadataRoute.Sitemap {
     const now = new Date();
@@ -64,10 +63,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     // A sitemap is a list of URLs worth indexing, and a tag archive holding a
     // single post is a near-duplicate of that post. Advertising dozens of them
     // spends crawl budget on pages that compete with the articles themselves.
-    // The pages stay reachable and indexable — they are simply not submitted.
+    // Those pages stay reachable but carry noindex,follow (tags/[tag]/page.tsx).
     const tagRoutes: MetadataRoute.Sitemap = LOCALES.flatMap((lang) =>
         getAllTags(lang)
-            .filter((tag) => getPostsByTag(tag, lang).length >= MIN_POSTS_PER_TAG)
+            .filter((tag) => getPostsByTag(tag, lang).length >= MIN_POSTS_PER_INDEXED_TAG)
             .map((tag) => ({
                 url: `${BASE_URL}/${lang}/tags/${encodeURIComponent(tag.toLowerCase())}`,
                 lastModified: now,

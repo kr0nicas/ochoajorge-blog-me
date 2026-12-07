@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import { normalizeTag, RETIRED_TAG_REDIRECTS } from "@/lib/tags";
+import { MIN_POSTS_PER_INDEXED_TAG, normalizeTag, RETIRED_TAG_REDIRECTS } from "@/lib/tags";
+import { siteConfig } from "@/lib/utils";
 import { getPostsByTag, getAllTags, getAllPosts } from "@/lib/posts";
 import { PostCard } from "@/components/blog/PostCard";
 import { Tag } from "@/components/shared/Tag";
@@ -26,9 +27,20 @@ export async function generateMetadata({
     const { tag, lang } = await params;
     const decoded = decodeURIComponent(tag);
     const isSpanish = lang === "es";
+    const postCount = getPostsByTag(decoded, lang).length;
 
     return {
         title: isSpanish ? `Posts con la etiqueta "${decoded}"` : `Posts tagged "${decoded}"`,
+        // Self-referencing canonical; without it the page inherited none (or the
+        // home page) and Google had no reason to index it on its own.
+        alternates: {
+            canonical: `${siteConfig.url}/${lang}/tags/${encodeURIComponent(decoded.toLowerCase())}`,
+        },
+        // Thin archives (one post) duplicate that post: keep links followable,
+        // keep the page out of the index. Same threshold as the sitemap.
+        ...(postCount < MIN_POSTS_PER_INDEXED_TAG && {
+            robots: { index: false, follow: true },
+        }),
         description: isSpanish
             ? `Explora todos los artículos sobre ${decoded} — arquitectura de software, Python, Next.js, IA y más.`
             : `Browse all articles about ${decoded} — software architecture, Python, Next.js, AI and more.`,

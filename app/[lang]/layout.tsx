@@ -82,10 +82,12 @@ export const metadata: Metadata = {
     shortcut: "/favicon-16x16.png",
     apple: "/apple-touch-icon.png",
   },
+  // No default canonical here: it is inherited by every page that does not set
+  // its own, and "/" told Google that tag pages and /uses were copies of the
+  // home page. Each page declares its own canonical.
   alternates: {
-    canonical: "/",
     types: {
-      "application/rss+xml": [{ url: "feed.xml", title: "Jorge Ochoa — RSS Feed" }],
+      "application/rss+xml": [{ url: "/feed.xml", title: "Jorge Ochoa — RSS Feed" }],
     },
   },
   // AI/LLM-specific meta tags

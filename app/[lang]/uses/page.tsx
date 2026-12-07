@@ -3,7 +3,7 @@ import {
     Code2, Globe, Layers, Wrench,
     MonitorSmartphone, Cloud, Brain
 } from "lucide-react";
-import { siteConfig } from "@/lib/utils";
+import { localizedAlternates, siteConfig } from "@/lib/utils";
 
 export async function generateMetadata({
     params,
@@ -18,6 +18,7 @@ export async function generateMetadata({
         description: isSpanish
             ? "El hardware, software y servicios que uso a diario para construir sistemas de alto rendimiento."
             : "The hardware, software, and services I use daily to build high-performance systems.",
+        alternates: localizedAlternates(lang, { es: "/uses", en: "/uses" }),
         openGraph: {
             url: `${siteConfig.url}/${lang}/uses`,
         },
