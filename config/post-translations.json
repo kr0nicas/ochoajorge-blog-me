@@ -1,0 +1,15 @@
+{
+  "_comment": "Translated pairs { esSlug: enSlug }. Each pair emits hreflang es/en/x-default on both posts so Google treats them as one article in two languages instead of near-duplicates. Add a line when a post gets a translation.",
+  "pairs": {
+    "building-open-automatable-workspace-2026": "building-open-automatable-workspace-2026",
+    "claude-opus-48-el-puente-hacia-mythos-y-el-futuro-del-agentic-coding": "claude-opus-48-bridge-to-mythos-agentic-coding",
+    "construir-software-seguro-con-llms-el-frontier-de-agosto-2026": "building-secure-software-with-llms-august-2026-frontier",
+    "construyendo-con-ia-parte-1-caja-negra-black-box-problem": "building-with-ai-lo-que-nadie-te-dice-part-1-black-box-problem",
+    "construyendo-con-ia-parte-2-el-orden-que-me-salvo": "building-with-ai-lo-que-nadie-te-dice-part-2-governance-order",
+    "construyendo-con-ia-parte-3-cuando-el-agente-rompe-todo": "building-with-ai-lo-que-nadie-te-dice-part-3-incident",
+    "construyendo-ochoajorge-me-nextjs-agentes-ia": "building-ochoajorge-me-nextjs-ai-agents",
+    "cursor-copilot-claude-code-evaluacion-2026": "cursor-copilot-claude-code-evaluation-2026",
+    "guia-openclaw-2026-controles-seguridad": "openclaw-2026-security-controls-guide",
+    "vibe-coding-en-produccion-realidad": "vibe-coding-production-reality"
+  }
+}

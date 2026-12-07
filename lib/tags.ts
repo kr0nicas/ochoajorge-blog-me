@@ -47,3 +47,11 @@ export function normalizeTags(raw: unknown): string[] {
     const tags = raw.map((tag) => normalizeTag(String(tag))).filter(Boolean);
     return [...new Set(tags)];
 }
+
+/**
+ * Minimum posts a tag archive needs to be indexed and listed in the sitemap.
+ * A tag page with one post is a near-duplicate of that post: Google crawls it
+ * and leaves it out ("Crawled - currently not indexed"), so it is served with
+ * noindex,follow instead.
+ */
+export const MIN_POSTS_PER_INDEXED_TAG = 2;
