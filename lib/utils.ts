@@ -94,10 +94,9 @@ export function toLocale(lang: string): Locale {
  * locales. Pass the localized path per locale — some routes differ by more than
  * the prefix (e.g. /es/temas vs /en/topics).
  *
- * Only use this where a genuine translated counterpart exists. Blog posts are
- * deliberately excluded: ES and EN posts are independent pieces with unrelated
- * slugs, and declaring them as translations of each other would be a lie to
- * search engines.
+ * Only use this where a genuine translated counterpart exists. Blog posts use
+ * lib/post-translations.ts instead: their slugs differ per locale, and only the
+ * pairs declared in config/post-translations.json are real translations.
  */
 export function localizedAlternates(
     lang: string,
