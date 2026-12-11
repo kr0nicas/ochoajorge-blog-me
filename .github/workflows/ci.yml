@@ -3,11 +3,10 @@ name: CI
 # Valida cada PR hacia develop o main antes de fusionar: un MDX roto o un
 # frontmatter incompleto falla aquí, no en el build de Vercel.
 
+# Sin `push: develop`: el merge a develop solo repetía el build que el PR ya validó.
 on:
   pull_request:
     branches: [develop, main]
-  push:
-    branches: [develop]
 
 concurrency:
   group: ci-${{ github.ref }}
