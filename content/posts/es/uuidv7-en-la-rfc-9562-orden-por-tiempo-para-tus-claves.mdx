@@ -1,0 +1,57 @@
+---
+title: "UUIDv7 en la RFC 9562: orden por tiempo para tus claves"
+description: "La RFC 9562 define UUIDv7: 48 bits de timestamp Unix en milisegundos y bits aleatorios. Tus claves salen ordenadas por tiempo y tu índice B-tree lo nota."
+keyPoints:
+  - "UUIDv7 pone un timestamp Unix en milisegundos en los 48 bits altos y rellena el resto con bits aleatorios."
+  - "Al ordenar por tiempo, las inserciones caen cerca unas de otras en el índice y se evita el patrón aleatorio de UUIDv4."
+  - "El timestamp queda visible en la clave: para operaciones de seguridad, la RFC indica UUIDv4."
+date: "2026-12-11"
+pillar: "arquitectura"
+type: "radar"
+tags: ["uuid", "bases-de-datos", "arquitectura"]
+lang: "es"
+draft: true
+featured: false
+resources:
+  - label: "RFC 9562: Universally Unique IDentifiers (UUIDs)"
+    url: "https://www.rfc-editor.org/rfc/rfc9562"
+---
+
+Un UUIDv4 como clave primaria inserta cada fila en un punto aleatorio del índice. La RFC 9562 (mayo 2024) lo señala como problema: el efecto en un B-tree "can be dramatic".
+
+## Decisión 1: el tiempo va primero
+
+UUIDv7 reserva los 48 bits más significativos para un timestamp Unix en milisegundos. Después vienen 4 bits de versión (`0111`), 12 bits `rand_a`, 2 bits de variante (`10`) y 62 bits `rand_b`.
+
+Los 74 bits que no son versión ni variante llevan datos aleatorios. La RFC permite sustituir parte de ellos por una fracción de milisegundo o un contador.
+
+## Decisión 2: ordenar sin parsear
+
+Como el timestamp va al inicio y en big-endian, comparar los 16 bytes en bruto ordena por tiempo. La RFC lo dice: UUIDv6 y UUIDv7 se ordenan "as opaque raw bytes". Esa localidad en el índice puede mejorar el rendimiento "one order of magnitude or more", según la propia RFC.
+
+Guarda el UUID como binario de 128 bits y no como texto (§6.13). Si necesitas una prueba rápida, este generador reproduce el prefijo del vector de la RFC (`017f22e2-79b0`):
+
+```ts
+import { randomBytes } from "node:crypto";
+
+export function uuidv7(now = Date.now()): string {
+  const b = randomBytes(16);
+  b.writeUIntBE(now, 0, 6);      // unix_ts_ms, 48 bits
+  b[6] = (b[6] & 0x0f) | 0x70;   // versión 7
+  b[8] = (b[8] & 0x3f) | 0x80;   // variante 10
+  const h = b.toString("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+```
+
+## Lo que no resuelve
+
+Dos UUIDv7 del mismo milisegundo no tienen orden garantizado. Si generas lotes o a alta frecuencia, la RFC pide un contador o fracción de tiempo (§6.2). Además, el timestamp queda a la vista: para operaciones de seguridad la RFC indica UUIDv4.
+
+## Cuándo aplicarlo
+
+Úsalo como clave primaria en tablas con muchas inserciones y en sistemas distribuidos sin secuencia central. Si ya tienes UUIDv1 o UUIDv6, la RFC recomienda UUIDv7 siempre que sea posible. Para el patrón de acceso a datos, revisa [el patrón repository en Python](/es/blog/patron-repository-en-python-con-fastapi-guia-completa).
+
+## Qué te llevas
+
+UUIDv7 son 48 bits de tiempo y 74 de azar o contador. Te da claves únicas sin coordinación y ordenadas por creación.
