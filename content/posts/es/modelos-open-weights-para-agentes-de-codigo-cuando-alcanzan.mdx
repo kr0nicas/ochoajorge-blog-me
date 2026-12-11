@@ -1,0 +1,162 @@
+---
+title: "Modelos open-weights para agentes de código: cuándo ya alcanzan"
+description: "Ergo, Qwen4 y la medición de Raschka dejan los modelos abiertos a 3-6 meses de la frontera. Cómo decidir con tus tareas si tu agente de código ya puede usarlos."
+keyPoints:
+  - "Los mejores modelos abiertos van entre tres y seis meses detrás de la frontera. Para muchas tareas de código, eso ya alcanza."
+  - "La pregunta útil es por tarea: qué porcentaje de tus tickets resuelve el modelo abierto con las pruebas en verde y a qué costo."
+  - "Un banco de 30 tareas propias, un runner que corre pruebas y un router por riesgo valen más que cualquier leaderboard."
+date: "2026-12-12"
+pillar: "construir-con-ia"
+type: "radar"
+tags: ["agentes-ia", "evals", "devex", "costos"]
+lang: "es"
+draft: false
+featured: false
+coverImage: "/og-images/modelos-open-weights-para-agentes-de-codigo-cuando-alcanzan.jpg"
+coverImageAlt: "Composición geométrica sobre fondo carbón: bloques azules y grises superpuestos y un único punto naranja."
+resources:
+  - label: "How far behind are open-weight models? — Sebastian Raschka"
+    url: "https://sebastianraschka.com/blog/2026/how-far-behind-are-open-weight-models.html"
+  - label: "Qwen4-35B-A3B — Hugging Face"
+    url: "https://huggingface.co/Qwen/Qwen4-35B-A3B"
+  - label: "Amazon Ergo — About Amazon"
+    url: "https://www.aboutamazon.com/amazon-ergo"
+  - label: "Hetzner Inference API"
+    url: "https://www.hetzner.com/ai/inference-api/"
+  - label: "ty 1.0 — Astral"
+    url: "https://astral.sh/blog/ty-1.0"
+---
+
+El 1 de diciembre Amazon publicó los pesos de Ergo, un modelo pensado para agentes de ingeniería de software. Tres días después, Alibaba liberó Qwen4-35B-A3B: 3 mil millones de parámetros activos, un millón de tokens de contexto y licencia Apache 2.0. En Hacker News, el anuncio de Ergo pasó los 1,700 puntos en un día.
+
+Entre ambos, Sebastian Raschka publicó la medición que le da contexto a todo: el mejor modelo abierto va **93 días** detrás de la frontera, y el mejor modelo abierto estadounidense, **175 días**. Tres a seis meses.
+
+Para un agente de código, tres meses de retraso puede ser irrelevante o puede ser todo. Depende de la tarea. Este post va de cómo decidirlo con datos tuyos y no con un leaderboard.
+
+## Qué midió Raschka y qué deja fuera
+
+Raschka usa el Artificial Analysis Progress Index para poner todos los modelos en una sola escala a lo largo del tiempo. Para cada modelo abierto calcula cuántos días antes existía un modelo propietario público con un puntaje igual o mayor.
+
+Los números al 3 de diciembre:
+
+| Modelo | Puntaje del índice | Retraso vs. frontera |
+|---|---|---|
+| Frontera propietaria | 368 | — |
+| Mejor modelo abierto (global) | 337 | 93 días |
+| Amazon Ergo (mejor abierto de EE. UU.) | 323 | 175 días |
+
+Él mismo advierte dos límites. El índice cambia entre versiones, y los laboratorios pueden haber alcanzado esos puntajes antes con modelos privados. Agrego un tercero: es un promedio. Un índice agregado mezcla razonamiento, matemáticas, conocimiento general y código. Tu agente solo necesita lo último, y dentro de lo último, solo lo que hace tu repositorio.
+
+## Decisión 1: medir por tarea
+
+La pregunta "¿el modelo abierto es tan bueno como el de frontera?" casi siempre tiene respuesta negativa. La pregunta útil es otra: **¿qué porcentaje de mis tareas resuelve con las pruebas en verde, y cuánto me cuesta cada una?**
+
+En mis proyectos personales las tareas de un agente de código caen en tres grupos bastante estables:
+
+1. **Mecánicas**: renombrar, mover, agregar tipos, migrar una API deprecada, escribir pruebas para código existente. Mucho volumen, poco juicio.
+2. **Acotadas**: un endpoint nuevo siguiendo un patrón que ya existe, un bug con reproducción clara.
+3. **De diseño**: una abstracción nueva, un cambio que cruza módulos, decisiones de arquitectura.
+
+Los modelos abiertos de diciembre de 2026 cubren con holgura el primer grupo y buena parte del segundo. En el tercero la distancia con la frontera se nota, y es donde un error cuesta horas de revisión.
+
+## Decisión 2: un banco de tareas propio
+
+Un leaderboard mide el repositorio de otro. Para decidir, arma un banco de 30 tareas reales de tu historial: tickets cerrados cuyo commit final tiene pruebas. Cada tarea es un estado inicial del repo, una instrucción y un comando que decide si pasó.
+
+```python title="bench.py"
+import json
+import subprocess
+import time
+from dataclasses import dataclass
+
+
+@dataclass
+class Task:
+    id: str
+    base_ref: str        # commit before the fix
+    prompt: str          # the ticket text, as the agent would see it
+    check: list[str]     # command that must exit 0, e.g. ["pytest", "tests/test_orders.py"]
+    group: str           # mechanical | bounded | design
+
+
+def run_task(task: Task, model: str, agent_cmd: list[str]) -> dict:
+    subprocess.run(["git", "checkout", "-q", "--force", task.base_ref], check=True)
+    started = time.monotonic()
+    agent = subprocess.run(
+        [*agent_cmd, "--model", model, "--prompt", task.prompt],
+        capture_output=True, text=True, timeout=900,
+    )
+    usage = json.loads(agent.stdout.splitlines()[-1])  # agent prints {"cost_usd": ...} last
+    passed = subprocess.run(task.check, capture_output=True).returncode == 0
+    return {
+        "task": task.id, "group": task.group, "model": model, "passed": passed,
+        "cost_usd": usage["cost_usd"], "seconds": round(time.monotonic() - started, 1),
+    }
+```
+
+Corre el banco con el modelo de frontera y con uno o dos abiertos. El resultado que importa es una tabla por grupo: tasa de éxito, costo medio por tarea resuelta y tiempo. El costo por tarea **resuelta** incluye los intentos fallidos, porque un modelo barato que falla la mitad de las veces sale caro.
+
+Dos detalles que cambian los números:
+
+- **La verificación rápida ayuda más al modelo débil.** Un agente que puede correr el type checker y las pruebas en cada paso corrige sus propios errores. Astral reporta que ty 1.0, su type checker de Python, dio una mejora mediana de 24x en una migración interna de OpenAI. Un bucle de retroalimentación de segundos vale más con un modelo que se equivoca más.
+- **Más contexto ayuda menos de lo que parece.** El millón de tokens de Qwen4 permite cargar repositorios enteros, pero la propia ficha del modelo advierte que el rendimiento varía mucho según el framework de inferencia. Mide con tu stack real.
+
+## Decisión 3: rutear por riesgo
+
+Con la tabla en la mano, el diseño se vuelve obvio: un router que manda cada tarea al modelo más barato que la resuelve con confianza, y escala cuando falla.
+
+```python title="router.py"
+from typing import Literal
+
+Group = Literal["mechanical", "bounded", "design"]
+
+ROUTES: dict[Group, list[str]] = {
+    "mechanical": ["open-small", "open-large"],
+    "bounded":    ["open-large", "frontier"],
+    "design":     ["frontier"],
+}
+
+
+def solve(task: Task, agent_cmd: list[str]) -> dict:
+    for model in ROUTES[task.group]:
+        result = run_task(task, model, agent_cmd)
+        if result["passed"]:
+            return result
+    return {**result, "escalate_to_human": True}
+```
+
+Es el mismo principio del [ruteo en cascada de U Mobile](/es/blog/ruteo-en-cascada-para-agentes-el-70-por-ciento-de-u-mobile-que-nunca-toca-un-llm): la mayoría del volumen nunca necesita el modelo más caro. La diferencia es que aquí el juez es determinista. Las pruebas pasan o no pasan.
+
+Clasificar la tarea también puede hacerlo un modelo pequeño. Empieza con una regla simple (archivos tocados, presencia de la palabra "diseño" o "refactor" en el ticket) y ajústala con los fallos reales.
+
+## Decisión 4: dónde corre el modelo
+
+Con pesos abiertos aparecen tres opciones de despliegue, y cada una cambia la ecuación:
+
+| Opción | Cuándo conviene | Qué vigilar |
+|---|---|---|
+| API de un proveedor de inferencia | Volumen variable, sin GPUs propias | Retención de datos, límites de tasa |
+| Servidor propio con GPU | Volumen alto y constante, código sensible | Costo fijo, operación del servidor |
+| Local en la laptop (modelos con pocos parámetros activos) | Tareas mecánicas, trabajo sin conexión | Calidad baja en tareas largas |
+
+Hetzner, por ejemplo, lanzó esta semana una API compatible con OpenAI y Anthropic, alojada en Europa, con retención cero de datos. Su modelo grande de código cuesta €0.63 por millón de tokens de entrada y €2.52 de salida, con un tope de gasto por token que por defecto es de €10. Ese tope duro es un detalle de diseño que todo proveedor debería copiar: un agente en un bucle puede gastar mucho en una noche.
+
+Para la opción local, los modelos de pocos parámetros activos como Qwen4-35B-A3B son los candidatos naturales: solo 3B parámetros trabajan por token.
+
+## Lo que no resuelve
+
+- **Licencias.** "Open-weights" cubre licencias muy distintas. Qwen4 usa Apache 2.0. Antes de usar cualquier otro modelo en un producto, lee su licencia completa: algunas restringen el uso comercial o exigen atribución.
+- **Seguridad del agente.** Un modelo abierto no cambia el modelo de amenazas. El agente sigue ejecutando código y llamando herramientas; aplican los mismos controles de [construir software seguro con LLMs](/es/blog/construir-software-seguro-con-llms-el-frontier-de-agosto-2026).
+- **El banco envejece.** Tus tareas de hace seis meses reflejan el código de hace seis meses. Renueva un tercio del banco cada trimestre.
+
+## Cuándo aplicarlo
+
+- Tu gasto en agentes de código ya es una línea visible del presupuesto.
+- Tienes pruebas automatizadas confiables: sin ellas, el benchmark propio no tiene juez.
+- Manejas código que no puede salir de tu infraestructura, y un modelo local o en tu nube resuelve ese requisito.
+
+Si tu agente atiende pocas tareas al mes, el modelo de frontera sigue siendo la opción simple. La complejidad del router solo se paga con volumen.
+
+## Qué te llevas
+
+Tres a seis meses de retraso describen un promedio. Tu decisión depende de una tabla con tres filas: tareas mecánicas, acotadas y de diseño, con su tasa de éxito y su costo por tarea resuelta. Arma el banco con 30 tickets reales, mídelo una tarde, y deja que el router mande cada tarea al modelo más barato que la resuelve. Si quieres profundizar en cómo evaluar agentes antes de confiarles trabajo, sigue con [evals de agentes en 9 etapas](/es/blog/evals-de-agentes-en-9-etapas-como-aws-atrapa-respuestas-fluidas-pero-incorrectas).

@@ -2,7 +2,9 @@ name: Daily rebuild
 
 # Publicación por fecha: un post con `draft: false` y `date` futura queda oculto
 # hasta ese día (ver lib/posts.ts → isScheduled). Este job dispara un rebuild de
-# producción cada mañana para liberar lo que toca ese día.
+# producción cada mañana, solo si en `main` hay un post con la fecha de hoy
+# (hora de El Salvador) que no sea borrador. A mano (workflow_dispatch) siempre
+# dispara.
 #
 # Requiere el secreto VERCEL_DEPLOY_HOOK_URL (Vercel → Settings → Git →
 # Deploy Hooks, rama `main`). Sin el secreto el job termina sin hacer nada.
@@ -20,7 +22,21 @@ jobs:
   rebuild:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Posts that go live today
+        id: due
+        run: |
+          today="$(TZ=America/El_Salvador date +%F)"
+          due="$(grep -rlE "^date: *[\"']?${today}" content/posts | xargs -r grep -LE '^draft: *true' || true)"
+          echo "today=$today"
+          echo "${due:-none}"
+          echo "count=$(printf '%s' "$due" | grep -c . || true)" >> "$GITHUB_OUTPUT"
+
       - name: Trigger Vercel deploy hook
+        if: github.event_name == 'workflow_dispatch' || steps.due.outputs.count != '0'
         env:
           HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
         run: |
