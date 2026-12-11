@@ -1,0 +1,161 @@
+---
+title: "Migración post-cuántica: qué hacer esta semana tras el aviso de la NSA"
+description: "La NSA pidió migrar ya a criptografía post-cuántica y Cloudflare adelantó su plazo a 2027. Inventario, TLS híbrido, SSH y VPN: el plan para tu backend."
+keyPoints:
+  - "La NSA pidió acelerar la migración post-cuántica de inmediato. Las fuentes discrepan en la gravedad, y coinciden en el plan."
+  - "El primer paso es un inventario: qué algoritmo usa cada sistema para intercambio de llaves, firmas y certificados."
+  - "TLS híbrido con X25519MLKEM768, VPN con ML-KEM y algoritmos reemplazables sin redeploy cubren la mayor parte del riesgo hoy."
+date: "2026-12-08"
+pillar: "seguridad"
+type: "radar"
+tags: ["seguridad", "criptografia", "infraestructura", "go"]
+lang: "es"
+draft: false
+featured: false
+coverImage: "/og-images/migracion-post-cuantica-que-hacer-esta-semana-tras-el-aviso-de-la-nsa.jpg"
+coverImageAlt: "Composición geométrica sobre fondo carbón: bloques azules y grises superpuestos y un único punto naranja."
+resources:
+  - label: "NSA advises immediate transition to post-quantum cryptography — NSA (2 dic 2026)"
+    url: "https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/"
+  - label: "Joint statement on cryptography — Anthropic y OpenAI (5 dic 2026)"
+    url: "https://www.anthropic.com/news/joint-statement-cryptography"
+  - label: "Cloudflare will be fully post-quantum in 2027 — Cloudflare"
+    url: "https://blog.cloudflare.com/project-quantum-leap/"
+  - label: "What to make of the NSA advisory — Filippo Valsorda"
+    url: "https://words.filippo.io/nsa-advisory/"
+  - label: "Statement on lattice findings — CIRG"
+    url: "https://cirg.org/statements/1/?dedupe"
+  - label: "Post-quantum key exchange in Tailscale v1.106 — Tailscale"
+    url: "https://tailscale.com/blog/pqc-key-exchange"
+---
+
+El 2 de diciembre la NSA publicó un comunicado de una página con una instrucción poco habitual: "acelerar de inmediato la transición a criptografía post-cuántica". El motivo, según el texto, son descubrimientos recientes que empresas de IA de frontera reportaron de forma responsable y que "impactan la seguridad de algunos sistemas criptográficos en uso". El comunicado no dice cuáles.
+
+En Hacker News fue la noticia más votada de la semana, con más de 2,700 puntos. En cinco días le siguieron Cloudflare adelantando su migración completa de 2029 a 2027, OpenSSH cambiando su tipo de llave por defecto, el autor de WireGuard anunciando que trabaja en una versión 2, y un comunicado conjunto de Anthropic y OpenAI.
+
+Para un ingeniero de backend la pregunta práctica es una: qué hago esta semana. Este post ordena lo que dicen las fuentes primarias y lo convierte en un plan.
+
+## Lo que se sabe y lo que no
+
+Las fuentes discrepan en la gravedad y coinciden en el plan. Vale la pena separar ambas cosas.
+
+| Fuente | Qué afirma | Plazo |
+|---|---|---|
+| NSA | Hay hallazgos que afectan "algunos sistemas"; los adversarios ya guardan tráfico cifrado para descifrarlo después | "De inmediato" |
+| Anthropic y OpenAI | Encontraron debilidades "en las matemáticas subyacentes"; los estándares post-cuánticos de NIST no están afectados; no hay amenaza inmediata al público | Su propia migración: primer semestre de 2027 |
+| Cloudflare | Cita una declaración de NSA, CISA y ONCD: no hay amenaza "inmediata y generalizada" | Todo su catálogo post-cuántico a fines de 2027 |
+| CIRG | El ataque reticular publicado por Anthropic en noviembre es de costo "galáctico" contra ML-KEM y ML-DSA | Continuar la transición |
+| Filippo Valsorda | Su lectura: las curvas de 256 bits (P-256, Curve25519) probablemente son más débiles de lo que creíamos | Mucho antes de lo planeado |
+
+Lo que nadie ha publicado es qué primitiva está afectada ni cómo. La lectura de Valsorda es una inferencia a partir de la lista de exclusiones del aviso, y él mismo lo presenta así. La conclusión prudente: el riesgo concreto es incierto, y la migración que todos recomiendan es la misma que ya estaba en los planes para 2030, ahora con prisa.
+
+Hay un argumento que no depende de los detalles: **"cosechar ahora, descifrar después"**. Lo que se cifra hoy con intercambio de llaves clásico y se guarda queda expuesto el día que alguien rompa ese intercambio. Si tu tráfico debe seguir siendo secreto dentro de cinco años, el plazo ya empezó.
+
+## Decisión 1: el inventario va primero
+
+La NSA ordena los pasos así: inventario, evaluación de riesgo, priorización e implementación. El aviso técnico, citado por Valsorda, pide registrar qué algoritmo usa cada sistema para tres funciones: **intercambio de llaves, firmas y certificados**.
+
+En un backend típico eso cubre:
+
+- Endpoints TLS públicos y balanceadores.
+- TLS interno entre servicios (mTLS, service mesh).
+- Llaves SSH de personas, de CI y de despliegue.
+- VPN y túneles (WireGuard, IPsec).
+- Firmas de JWT, de artefactos y de commits.
+- La PKI interna: raíces e intermedias.
+
+Para los endpoints TLS, un probe pequeño en Go responde la primera pregunta: ¿el servidor acepta el intercambio híbrido post-cuántico? Desde Go 1.24, `crypto/tls` incluye `X25519MLKEM768`.
+
+```go title="pqprobe/main.go"
+package main
+
+import (
+	"crypto/tls"
+	"fmt"
+	"net"
+	"os"
+	"time"
+)
+
+// probe reports whether host negotiates the hybrid X25519MLKEM768 key exchange.
+func probe(host string) (bool, error) {
+	dialer := &net.Dialer{Timeout: 5 * time.Second}
+	conn, err := tls.DialWithDialer(dialer, "tcp", net.JoinHostPort(host, "443"), &tls.Config{
+		ServerName:       host,
+		MinVersion:       tls.VersionTLS13,
+		CurvePreferences: []tls.CurveID{tls.X25519MLKEM768}, // offer only the hybrid group
+	})
+	if err != nil {
+		return false, err
+	}
+	defer conn.Close()
+	return conn.ConnectionState().CurveID == tls.X25519MLKEM768, nil
+}
+
+func main() {
+	for _, host := range os.Args[1:] {
+		ok, err := probe(host)
+		switch {
+		case err != nil:
+			fmt.Printf("%-40s NO   (%v)\n", host, err)
+		case ok:
+			fmt.Printf("%-40s PQ   X25519MLKEM768\n", host)
+		default:
+			fmt.Printf("%-40s NO   classical group negotiated\n", host)
+		}
+	}
+}
+```
+
+Corre `go run ./pqprobe api.tu-dominio.com auth.tu-dominio.com ...` con la lista de tus hosts. Cada `NO` es una fila del plan. Para SSH, el inventario es más simple: lista las llaves autorizadas en servidores y en CI y agrúpalas por tipo.
+
+## Decisión 2: TLS híbrido donde termina el tráfico
+
+El cambio con mejor relación esfuerzo-beneficio es habilitar el intercambio híbrido `X25519MLKEM768` en todo punto donde termina TLS. Combina una curva clásica con ML-KEM: si una de las dos cae, la otra protege la sesión. El aviso de la NSA admite híbridos configurados según el RFC del IETF que los define, y CIRG los recomienda explícitamente.
+
+Dónde se activa depende de tu stack:
+
+- **Detrás de un CDN o proxy gestionado**: Cloudflare reporta que alrededor del 73% de las conexiones de navegadores hacia su red ya son post-cuánticas. Para orígenes que aún no lo soportan, propone ponerlos detrás de su túnel.
+- **Servicios en Go**: con Go 1.24 o posterior, el grupo híbrido viene habilitado por defecto en cliente y servidor. Revisa que nadie haya fijado `CurvePreferences` a mano en la configuración.
+- **Nginx, HAProxy, Envoy**: dependen de la versión de OpenSSL o BoringSSL con la que se compilaron. Es el punto más frecuente de retraso.
+
+La parte que más se olvida es el **tráfico interno**. Un mesh con mTLS entre servicios suele usar la configuración por defecto de hace años. Ese tráfico también se puede capturar.
+
+## Decisión 3: SSH y VPN
+
+**SSH.** El 3 de diciembre OpenSSH cambió en su rama principal el tipo de llave que genera `ssh-keygen` por defecto: de Ed25519 a ECDSA P-384. Dos consecuencias prácticas:
+
+1. Si tus scripts de aprovisionamiento llaman `ssh-keygen` sin `-t`, en la próxima versión van a generar otro tipo de llave. Fija el tipo de forma explícita.
+2. P-384 es un paso intermedio. El aviso de la NSA, según la cita de Valsorda, sugiere RSA 3072 o P-384 como base temporal para raíces de PKI, con firmas post-cuánticas (ML-DSA) como destino.
+
+**VPN.** Jason Donenfeld, autor de WireGuard, recomienda dos salidas mientras prepara la versión 2: usar la llave precompartida de 256 bits cuando se pueda distribuir fuera de banda, o meter en ese espacio el resultado de un intercambio post-cuántico hecho dentro del túnel. Tailscale ya lo automatizó: desde la versión 1.106, dos nodos actualizados agregan un paso efímero con ML-KEM-768 al handshake de WireGuard.
+
+## Decisión 4: agilidad criptográfica
+
+La recomendación que repiten la NSA y CIRG es la que más cuesta y la que más rinde: **que cambiar de algoritmo sea configuración**. Un sistema donde el algoritmo de firma de los JWT está escrito en cinco servicios necesita cinco despliegues coordinados para migrar. Uno donde vive en un solo lugar, con verificación de varios algoritmos durante la transición, migra con un cambio.
+
+El patrón mínimo para tokens internos:
+
+1. El emisor firma con el algoritmo configurado y publica sus llaves con el identificador del algoritmo.
+2. Los verificadores aceptan una lista de algoritmos permitidos, nunca "el que diga el token".
+3. Durante la migración, la lista contiene el viejo y el nuevo; al terminar, se retira el viejo.
+
+## Lo que no resuelve
+
+- **Los datos ya capturados.** Lo que se cifró con intercambio clásico y alguien guardó sigue expuesto. La migración protege el tráfico desde el día en que se activa.
+- **Proveedores.** Tu backend puede estar listo y depender de una API de terceros que no lo está. La NSA pide verificar la preparación de cada proveedor; Cloudflare anunció que se la exigirá a los suyos.
+- **La incertidumbre.** Mientras nadie publique qué está roto, cualquier priorización es una apuesta razonable. Los híbridos existen justamente para eso.
+
+## Cuándo aplicarlo
+
+- Manejas datos que deben seguir siendo confidenciales por años: salud, finanzas, identidad, propiedad intelectual.
+- Operas en un sector regulado o le vendes a gobierno: los requisitos de compra van a llegar antes que el ataque.
+- Tienes infraestructura con versiones de TLS o SSH que no actualizas hace más de un año.
+
+Si tu sistema es un sitio estático sin datos de usuarios, basta con que tu CDN lo active por ti.
+
+## Qué te llevas
+
+Esta semana: corre el probe sobre tus endpoints, lista tus llaves SSH por tipo y revisa la versión de tu VPN. Este mes: TLS híbrido en todo punto de terminación, también el interno, y tipos de llave explícitos en tus scripts. Este trimestre: algoritmos de firma reemplazables por configuración. Es el mismo enfoque de [defensas en capas](/es/blog/hacking-blanco-arquitectura-software-defensas-capas-cloud-first) aplicado a la criptografía: no apostar todo a una sola primitiva.
+
+El jueves seguimos en seguridad con el otro frente de la semana: agentes autónomos atacando servidores MCP.
