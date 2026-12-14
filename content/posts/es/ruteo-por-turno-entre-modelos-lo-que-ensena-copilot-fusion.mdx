@@ -1,0 +1,187 @@
+---
+title: "Ruteo por turno entre modelos: lo que enseña Copilot Fusion"
+description: "Copilot Fusion elige modelo y flujo en cada turno y lidera un índice de agentes de código a un tercio del costo. Cómo diseñar un router así y cuándo no usarlo."
+keyPoints:
+  - "Copilot Fusion elige en cada turno entre un modelo solo, una cascada con juez o una crítica cruzada, y lidera un índice de agentes de código con 4.13 dólares por tarea."
+  - "La lección más útil es la estabilidad: cambiar de modelo entre turnos pierde la caché del prompt, así que el router mantiene el modelo raíz salvo que la tarea cambie."
+  - "El ruteo gana en tareas largas y verificables. En conversación multi-turno ningún flujo superó al mejor modelo solo, y ahí conviene no rutear."
+date: "2026-12-19"
+tags: ["agentes-ia", "costos", "llm-como-juez", "arquitectura"]
+pillar: "construir-con-ia"
+type: "radar"
+lang: "es"
+draft: false
+featured: false
+coverImage: "/og-images/ruteo-por-turno-entre-modelos-lo-que-ensena-copilot-fusion.jpg"
+coverImageAlt: "Composición geométrica sobre fondo carbón: rectángulos azules y grises superpuestos y un círculo naranja."
+resources:
+  - label: "Copilot Fusion: #1 among coding agents at one-third the cost — GitHub Blog"
+    url: "https://blog.github.com/ai-and-ml/copilot-fusion-1-among-coding-agents-at-one-third-the-cost/"
+  - label: "GPT-6.3 Astra: the new number two in intelligence — Artificial Analysis"
+    url: "https://artificialanalysis.ai/articles/gpt-6-3-astra-new-number-two-intelligence"
+---
+
+En el Coding Agent Index v2.1 de Artificial Analysis, el agente que quedó primero de 17 no usa un solo modelo. **Copilot Fusion**, que GitHub liberó el 7 de diciembre para todos sus planes, sacó 60 puntos con un costo de **4.13 dólares por tarea**. El segundo lugar, un agente con un modelo frontera en esfuerzo máximo, sacó 58 a 12.61 dólares.
+
+La misma semana, Artificial Analysis publicó que GPT-6.3 Astra queda a un punto del primer lugar de su índice de inteligencia, con 6.13 dólares por tarea frente a 26.54 del líder. Dos noticias distintas con la misma conclusión: **el costo por tarea ya varía más entre modelos que la calidad**, y decidir qué modelo atiende cada paso se volvió una decisión de arquitectura.
+
+En mis proyectos personales uso agentes de código todos los días, y la factura de inferencia es la línea que más crece. Leí el post de GitHub buscando qué se puede copiar sin tener su telemetría. Esto es lo que saqué.
+
+## Qué hace Fusion
+
+Según GitHub, Fusion decide en cada turno de una tarea qué modelos participan, cómo colaboran y cuánto esfuerzo de razonamiento recibe cada uno. Cada turno toma una de tres formas:
+
+| Forma | Cómo funciona | Cuándo conviene |
+|---|---|---|
+| **Single** | Un modelo resuelve el turno | La mayoría de los turnos |
+| **Cascade** | Un modelo eficiente intenta, un juez de solo lectura califica de 1 a 5, con 3 o más se acepta; si no, un modelo fuerte repara | Tareas verificables con buen piso del modelo barato |
+| **Critique** | Un modelo redacta, hasta tres críticos de otra familia revisan y el original corrige | Cambios de alto riesgo donde un segundo punto de vista paga |
+
+El usuario elige un nivel de esfuerzo: Standard, High o Max. Cada nivel tiene su propia tabla de decisión. Standard permite pocos planes eficientes y Max permite más de 150.
+
+Los números que publica GitHub, todos de su post:
+
+- **Terminal-Bench 4.1:** Fusion Max resolvió 71.2% de las tareas, 5.4 puntos sobre los mejores modelos solos. El costo total de la evaluación fue 2,000 dólares frente a 4,700 y 16,500 de esos modelos.
+- **Coding Agent Index:** un tercio del costo, la mitad de los tokens y menos de la mitad del tiempo frente al segundo lugar.
+
+## Decisión 1: el router mantiene el modelo
+
+El detalle técnico que más me sirvió está casi escondido. La telemetría temprana de Fusion mostró **fallos de caché de prompt cuando el trabajo saltaba entre modelos**. Un agente de código manda en cada turno un contexto enorme: archivos, historial, resultados de herramientas. La caché del proveedor hace que ese contexto cueste una fracción. Si cambias de modelo, pagas el contexto completo otra vez.
+
+Por eso Fusion prefiere mantener el mismo modelo raíz entre turnos de seguimiento, y solo reenruta cuando la tarea cambia de verdad. GitHub reporta que volver a revisar la tarea contra los mensajes recientes del usuario redujo el abandono 10.5% en una prueba en línea, con 7% más de costo.
+
+Los números de Astra muestran el mismo efecto desde el otro lado: de los 6.13 dólares por tarea, **4.28 son lectura y escritura de caché**. En un agente moderno, la caché pesa más que la generación.
+
+Traducido a diseño: un router por turno necesita estado. Debe recordar qué modelo atendió el turno anterior y exigir una razón para cambiarlo.
+
+## Decisión 2: un router pequeño, con tabla explícita
+
+No tengo los datos de GitHub para entrenar un router. Tengo algo más modesto y suficiente: una tabla de decisión escrita a mano, con señales baratas de calcular. Este es el núcleo en TypeScript:
+
+```ts title="turn-router.ts"
+type Shape = "single" | "cascade" | "critique";
+type Effort = "standard" | "high" | "max";
+
+interface TurnSignals {
+  verifiable: boolean;      // tests, type-check or a linter can judge the result
+  touchesSecurity: boolean; // auth, secrets, permissions, migrations
+  filesInScope: number;
+  taskChanged: boolean;     // the user asked for something new this turn
+}
+
+interface Plan {
+  shape: Shape;
+  primary: string;
+  fallback?: string;
+  critics?: string[];
+}
+
+interface RouterState {
+  rootModel?: string;
+}
+
+const MODELS = {
+  efficient: "efficient-model",
+  strong: "strong-model",
+  otherFamily: "other-family-model",
+};
+
+export function route(s: TurnSignals, effort: Effort, state: RouterState): Plan {
+  // Keep the cached root model unless the task genuinely changed.
+  const root = !s.taskChanged && state.rootModel ? state.rootModel : undefined;
+
+  if (s.touchesSecurity && effort !== "standard") {
+    return { shape: "critique", primary: root ?? MODELS.strong, critics: [MODELS.otherFamily] };
+  }
+  if (s.verifiable && s.filesInScope <= 5) {
+    return { shape: "cascade", primary: root ?? MODELS.efficient, fallback: MODELS.strong };
+  }
+  const primary = root ?? (effort === "standard" ? MODELS.efficient : MODELS.strong);
+  return { shape: "single", primary };
+}
+```
+
+Tres decisiones del código:
+
+- **Las señales son baratas.** Ninguna requiere llamar a un modelo. Saber si un cambio es verificable es saber si el repo tiene pruebas o type-check para esos archivos.
+- **La seguridad fuerza crítica cruzada.** Un modelo de otra familia tiene sesgos distintos. Para cambios de permisos o secretos, el segundo punto de vista vale lo que cuesta.
+- **El modelo raíz gana por defecto.** Es la regla de la caché llevada al código.
+
+## Decisión 3: el juez ve la salida de las pruebas
+
+La cascada depende del juez. Fusion usa un juez de solo lectura que califica de 1 a 5 y acepta con 3 o más. En mis pruebas, un juez que solo lee el diff es optimista. Un juez que además ve la salida de las pruebas es útil.
+
+```ts title="cascade.ts"
+interface Attempt {
+  diff: string;
+  testOutput: string;
+  testsPassed: boolean;
+}
+
+type Run = (model: string, task: string) => Promise<Attempt>;
+type Judge = (task: string, attempt: Attempt) => Promise<number>; // 1..5
+
+export async function cascade(task: string, plan: { primary: string; fallback?: string },
+                              run: Run, judge: Judge, threshold = 3): Promise<Attempt> {
+  const first = await run(plan.primary, task);
+  // Deterministic gate first: failing tests never reach the judge.
+  if (first.testsPassed && (await judge(task, first)) >= threshold) return first;
+  if (!plan.fallback) return first;
+  return run(plan.fallback, `${task}\n\nPrevious attempt to repair:\n${first.diff}`);
+}
+```
+
+La compuerta determinista va primero. Si las pruebas fallan, no gastas una llamada al juez para confirmar lo obvio. El juez queda para lo que las pruebas no ven: estilo, alcance del cambio, si resolvió lo que se pidió. Es el mismo reparto que describí en [el patrón de LLM como juez para monitorear agentes](/es/blog/state-farm-llm-como-juez-para-monitorear-agentes-ia-en-produccion).
+
+El modelo fuerte recibe el intento fallido como contexto. Repara sobre lo hecho y aprovecha el trabajo ya pagado.
+
+## Decisión 4: medir costo por tarea resuelta
+
+Las dos noticias de la semana usan la misma unidad: **dólares por tarea resuelta**. El precio por millón de tokens engaña. Astra cobra 8 dólares de entrada y 40 de salida por debajo de 272,000 tokens de entrada, y aun así sale a una cuarta parte del costo por tarea del líder porque usa unas 6 veces menos tokens de salida.
+
+Para comparar rutas en tu propio agente, el registro mínimo por tarea es este:
+
+```ts title="task-ledger.ts"
+interface TaskRecord {
+  taskId: string;
+  plan: string;            // e.g. "cascade:efficient->strong"
+  inputTokens: number;
+  cachedInputTokens: number;
+  outputTokens: number;
+  usd: number;
+  resolved: boolean;       // tests passed and the user accepted the change
+}
+
+export function costPerResolved(records: TaskRecord[], plan: string): number {
+  const rows = records.filter((r) => r.plan === plan);
+  const solved = rows.filter((r) => r.resolved).length;
+  const spent = rows.reduce((sum, r) => sum + r.usd, 0);
+  return solved === 0 ? Infinity : spent / solved;
+}
+```
+
+Con dos semanas de registros sabes si la cascada te ahorra o solo agrega latencia. El campo `cachedInputTokens` te dice cuánto te cuesta cada cambio de modelo. Es la misma disciplina de costo por unidad que usé para analizar [cómo bajar el costo por hora de miles de agentes](/es/blog/10000-agentes-en-produccion-como-una-fortune-500-bajo-el-costo-por-hora-de-180-a-034).
+
+## Para qué te sirve esta semana
+
+Si usas Copilot, puedes probar Fusion hoy desde el selector de modelos. GitHub aplica 30% de descuento sobre el costo de los modelos hasta el 31 de diciembre en planes pagados, y los administradores controlan qué modelos puede usar.
+
+Si construyes tu propio agente, el aprendizaje transferible es el diseño: tres formas de turno, una tabla explícita por nivel de esfuerzo, estabilidad del modelo raíz y una compuerta determinista antes del juez. El ruteo por reglas que describí con [la cascada de tres niveles de U Mobile](/es/blog/ruteo-en-cascada-para-agentes-el-70-por-ciento-de-u-mobile-que-nunca-toca-un-llm) resolvía si llamar a un modelo. Esto resuelve a cuál, y con qué ayuda.
+
+## Lo que no resuelve
+
+- **Conversación multi-turno.** GitHub lo dice sin rodeos: en tareas conversacionales, ningún flujo superó al mejor modelo solo. Ahí el router debe elegir Single y no estorbar.
+- **Benchmarks del propio proveedor.** Los números vienen del post de GitHub y del índice de Artificial Analysis con precios de lista. Tu mezcla de tareas puede dar otro resultado; por eso el registro por tarea.
+- **Alucinación con confianza.** Astra subió su tasa de alucinación en AA-Omniscience a 64%, porque se abstiene menos. Un modelo barato en la primera posición de una cascada necesita un verificador que no sea otro modelo.
+
+## Cuándo aplicarlo
+
+- Tu agente hace tareas largas con resultado verificable: pruebas, type-check, lint.
+- La factura de inferencia crece más rápido que el uso.
+- Tienes acceso a modelos de al menos dos familias.
+
+Si tu agente es un chat con herramientas simples, un solo modelo bien elegido gana.
+
+## Qué te llevas
+
+Esta semana: agrega a tu agente un registro de costo por tarea resuelta con tokens en caché separados. Escribe una tabla de ruteo de tres formas, con el modelo raíz como default y una compuerta de pruebas antes del juez. Compara dos semanas de datos antes de mover el default. Con eso cierra la semana del radar: dos lecciones de seguridad y una de costo, las tres sobre agentes que ya están en producción.
