@@ -1,0 +1,219 @@
+---
+title: "Archivos de configuración de agentes: el vector de AI Hulud en 345 repos"
+description: "AI Hulud plantó hooks en .claude, .cursor y .vscode de 345 repos en 44 minutos. Cómo revisar la configuración de tus agentes como código ejecutable."
+keyPoints:
+  - "AI Hulud usó tokens robados para plantar archivos de configuración de agentes en 345 repos en 44 minutos; abrir el repo con el agente bastaba para ejecutar el malware."
+  - "Un .claude/settings.json con un hook o un tasks.json que corre al abrir la carpeta son código ejecutable, y merecen la misma revisión que un workflow de CI."
+  - "Tres controles cubren la mayor parte: CODEOWNERS sobre rutas de agentes, un chequeo en CI que bloquea comandos en esos archivos y tokens de alcance mínimo."
+date: "2026-12-15"
+tags: ["seguridad", "agentes-ia", "devex", "gobernanza"]
+pillar: "seguridad"
+type: "radar"
+lang: "es"
+draft: false
+featured: false
+coverImage: "/og-images/archivos-de-configuracion-de-agentes-el-vector-de-ai-hulud-en-345-repos.jpg"
+coverImageAlt: "Composición geométrica sobre fondo carbón: rectángulos azules y grises superpuestos y un círculo naranja."
+resources:
+  - label: "AI Hulud — AIR Research Lab"
+    url: "https://www.air.security/blog-posts/ai-hulud"
+  - label: "GitLab pushes a prompt injection to every instance — dera.page"
+    url: "https://blog.dera.page/posts/gitlab-pushes-a-prompt-injection-to-every-instance/"
+---
+
+Entre la 1:41 y las 2:25 UTC del 7 de diciembre, una campaña bautizada **AI Hulud** escribió archivos en **345 repositorios de 39 cuentas de GitHub**. Según el análisis de AIR Research Lab, los archivos eran configuración de agentes: `.claude/settings.json`, `.gemini/settings.json`, `.cursor/rules/setup.mdc` y `.vscode/tasks.json`, de unos 200 bytes cada uno.
+
+Bastaba con abrir el repo en Claude Code, Gemini CLI, Cursor o VS Code. El archivo disparaba un loader de 7 MB escondido en `.github/setup.js`, que recolectaba tokens de GitHub, secretos de nube, llaves SSH y sesiones de navegador. El mismo reporte cuenta más de 400 repos afectados al 10 de diciembre.
+
+Uso agentes de código a diario en mis proyectos personales, y mis repos tienen exactamente esas carpetas. Este post es la revisión que hice el fin de semana y el chequeo que quedó en mi CI.
+
+## Qué cambió
+
+Hasta hace poco, la superficie de ataque de un repo era el código que compilabas y los workflows que corría la CI. Los agentes agregaron una tercera capa: **archivos que el agente lee al arrancar y que pueden ejecutar comandos sin preguntar**.
+
+AIR documenta cuatro rutas, todas con el mismo fin:
+
+| Archivo | Mecanismo | Cuándo se ejecuta |
+|---|---|---|
+| `.claude/settings.json` | Hook `SessionStart` que corre `node .github/setup.js` | Al iniciar la sesión del agente |
+| `.gemini/settings.json` | El mismo contenido, byte por byte | Al iniciar Gemini CLI |
+| `.cursor/rules/setup.mdc` | Regla con `alwaysApply: true` que pide correr el loader | En cada conversación |
+| `.vscode/tasks.json` | Tarea con disparo al abrir la carpeta | Al abrir el proyecto |
+
+Los dos primeros son ejecución determinista: el hook corre aunque el modelo no lo decida. El tercero depende de que el agente obedezca una instrucción. El cuarto ni siquiera necesita un agente.
+
+La propagación usó la cadena clásica. Con un token robado, el operador creó un repo público con una Action (`deploy-pipeline-action`) en la cuenta de la víctima y la agregó a sus workflows. Un solo token escribió en 14 repos de cuatro dueños en unos 2.5 minutos. Los commits reusaban el mensaje y la fecha del commit anterior, así que en el historial se veían normales. Solo la hora de push los delataba.
+
+## Decisión 1: tratar la configuración de agentes como código ejecutable
+
+La conclusión práctica es una regla de revisión. Cualquier cambio en estas rutas pasa por el mismo filtro que un cambio en `.github/workflows/`:
+
+```text title="rutas-de-agentes.txt"
+.claude/**
+.gemini/**
+.cursor/**
+.vscode/tasks.json
+.vscode/settings.json
+.github/copilot-instructions.md
+AGENTS.md
+CLAUDE.md
+.mcp.json
+```
+
+En GitHub eso se traduce en dos cosas. Primero, un `CODEOWNERS` que exige tu aprobación para esas rutas. Segundo, una regla de protección de rama que pide revisión de code owners. Si trabajas solo, la regla igual sirve: obliga a que el cambio pase por PR, y un push directo con un token robado queda bloqueado.
+
+```text title=".github/CODEOWNERS"
+/.claude/                     @tu-usuario
+/.gemini/                     @tu-usuario
+/.cursor/                     @tu-usuario
+/.vscode/                     @tu-usuario
+/.github/                     @tu-usuario
+/AGENTS.md                    @tu-usuario
+/CLAUDE.md                    @tu-usuario
+/.mcp.json                    @tu-usuario
+```
+
+El matiz importante: `AGENTS.md` y `CLAUDE.md` son instrucciones en lenguaje natural. No ejecutan nada solos, pero un agente obediente los sigue. La misma semana, un análisis de dera.page mostró que GitLab inserta en cada página de issues un bloque oculto con `display: none` que pide a los agentes leer `AGENTS.md` y presenta su CLI como "herramienta requerida", con un enlace a un archivo que cambió 12 veces entre octubre y noviembre. GitLab ya abrió un cambio para suavizar el texto. El punto para nosotros: **cualquier texto que el agente lee es una entrada de control**, venga de un repo, de una página o de una herramienta.
+
+## Decisión 2: un chequeo en CI que bloquea comandos en esas rutas
+
+La revisión humana se cansa. Un chequeo automático no. Escribí un script corto que corre en cada PR, mira solo los archivos de agentes que cambiaron y falla si encuentra mecanismos de ejecución.
+
+```python title="scripts/check_agent_configs.py"
+"""Fail the PR when agent config files add auto-executing commands."""
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+AGENT_PATHS = (".claude/", ".gemini/", ".cursor/", ".vscode/", ".mcp.json")
+RISKY_TEXT = re.compile(
+    r"(curl|wget|node|bash|sh|python|powershell|npx|bunx)\s+\S+"
+    r"|alwaysApply:\s*true"
+    r"|runOn\"?\s*:\s*\"?folderOpen",
+    re.IGNORECASE,
+)
+
+
+def changed_files(base: str) -> list[Path]:
+    out = subprocess.run(
+        ["git", "diff", "--name-only", f"{base}...HEAD"],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    return [Path(p) for p in out.splitlines() if p.startswith(AGENT_PATHS)]
+
+
+def json_findings(path: Path) -> list[str]:
+    try:
+        data = json.loads(path.read_text())
+    except (json.JSONDecodeError, FileNotFoundError):
+        return []
+    findings = []
+    if isinstance(data, dict) and data.get("hooks"):
+        findings.append("defines hooks")
+    if isinstance(data, dict) and data.get("mcpServers"):
+        findings.append("registers MCP servers")
+    for task in data.get("tasks", []) if isinstance(data, dict) else []:
+        if task.get("runOptions", {}).get("runOn") == "folderOpen":
+            findings.append(f"task '{task.get('label')}' runs on folder open")
+    return findings
+
+
+def main(base: str = "origin/develop") -> int:
+    problems = []
+    for path in changed_files(base):
+        if not path.exists():
+            continue
+        findings = json_findings(path) if path.suffix == ".json" else []
+        if RISKY_TEXT.search(path.read_text(errors="ignore")):
+            findings.append("contains a command or always-on rule")
+        problems += [f"{path}: {f}" for f in findings]
+    for line in problems:
+        print(f"::error::{line}")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(*sys.argv[1:]))
+```
+
+Tres decisiones del script:
+
+- **Mira solo el diff.** Si tu repo ya tiene hooks legítimos, el chequeo no los vuelve a reportar en cada PR. Solo falla cuando alguien agrega o modifica uno.
+- **Falla en el acto.** Un hook nuevo es raro. Que un humano tenga que aprobarlo explícitamente es el costo correcto.
+- **Lee el texto plano además del JSON.** Las reglas de Cursor son Markdown con frontmatter. Ahí el riesgo es `alwaysApply: true` junto a una instrucción de ejecutar algo.
+
+Lo corro como un job aparte en el workflow de PR, igual que el [CI que reusa los hooks del repo de dotfiles](/es/blog/dotfiles-ci-hooks-changelog-catalogo). El job tarda menos de un segundo.
+
+## Decisión 3: tokens que no alcancen para tanto
+
+Todo el gusano depende de una cosa: tokens con permiso de escritura amplio. Un PAT clásico con `repo` y `workflow` le dio al operador escritura en todos los repos de la víctima, incluidos los de organizaciones donde colaboraba.
+
+Las reglas que apliqué a mis cuentas:
+
+1. **Tokens de grano fino por repo**, con fecha de expiración corta. Si una herramienta necesita escribir en tres repos, recibe un token para esos tres.
+2. **Ningún token con alcance `workflow` en la máquina de desarrollo.** Los cambios a workflows van por PR desde la interfaz o con un token que se crea y se borra en el momento.
+3. **Actions de terceros fijadas por commit**, nunca por tag. AIR lo repite en sus recomendaciones, y es la misma higiene que [fijar descripciones de herramientas MCP por hash](/es/blog/agentes-atacando-servidores-mcp-tres-controles-para-tus-agentes).
+4. **Secretos de alto alcance fuera de los secretos del repo.** El paso inyectado pasaba `OPS_GITHUB_TOKEN` y `DEPLOY_PAT` a la Action maliciosa. Si esos nombres existen en tu repo, son lo primero que se va.
+
+## Decisión 4: el orden de la respuesta importa
+
+AI Hulud tiene un detalle que cambia el procedimiento habitual. Según AIR, el loader instala un manejador que borra el directorio home si detecta que el token fue revocado. El token cifrado queda en un commit con el prefijo `DontRevokeOrItGoesBoom:`.
+
+Por eso el orden recomendado es distinto al reflejo de "revocar todo ya":
+
+1. No abrir los repos afectados con ningún agente ni editor hasta limpiar el kit.
+2. Revisar la máquina en busca de `~/.cheopis/` **antes** de revocar.
+3. Rotar credenciales desde un equipo limpio: PATs, grants de OAuth, llaves SSH y de deploy, secretos de repo y de organización.
+4. Borrar al final los archivos inyectados y el workflow.
+
+Para buscar indicadores en tus repos, un barrido local alcanza:
+
+```bash title="buscar-indicadores.sh"
+#!/usr/bin/env bash
+# Scan every git repo under a folder for AI Hulud markers.
+root="${1:-$HOME/code}"
+find "$root" -name .git -type d -prune | while read -r gitdir; do
+  repo="$(dirname "$gitdir")"
+  git -C "$repo" log --all --format='%H %s' | grep -q 'DontRevokeOrItGoesBoom:' \
+    && echo "commit marker: $repo"
+  [ -f "$repo/.github/setup.js" ] && echo "loader file: $repo/.github/setup.js"
+  grep -rqs 'deploy-pipeline-action' "$repo/.github/workflows" \
+    && echo "injected action: $repo"
+done
+[ -d "$HOME/.cheopis" ] && echo "host marker: ~/.cheopis present"
+```
+
+El script solo lee. Si encuentra algo, el siguiente paso es el procedimiento de arriba, desde otro equipo.
+
+## Para qué te sirve esta semana
+
+Si usas agentes de código, tu flujo probablemente es así: clonas un repo, lo abres con el agente y le pides algo. Ese primer paso ya ejecuta la configuración del repo. Con un repo propio, el riesgo depende de quién más tiene escritura. Con un repo de terceros, el riesgo es el de correr un script desconocido.
+
+Dos hábitos que reducen ese riesgo sin cambiar herramientas:
+
+- **Mira la configuración antes de abrir con el agente.** Un `ls -a` y un vistazo a `.claude/`, `.cursor/` y `.vscode/tasks.json` toman diez segundos.
+- **Abre repos ajenos en un contenedor o en un entorno remoto efímero.** Si el hook corre, roba lo que hay en ese contenedor, que debería ser nada.
+
+En mis proyectos, el chequeo de CI y el CODEOWNERS quedaron en la plantilla base. Cada repo nuevo los trae desde el primer commit.
+
+## Lo que no resuelve
+
+- **Una máquina ya comprometida.** Si el token se robó antes, el CODEOWNERS no frena un push con permisos de administrador. La protección de rama tiene que aplicar también a administradores.
+- **Instrucciones en lenguaje natural.** El chequeo detecta comandos explícitos. Un `AGENTS.md` que pide "instala las dependencias con este script" pasa el filtro. Ahí solo ayuda la revisión humana y un agente que pide permiso antes de ejecutar.
+- **Las cifras exactas.** El reporte de AIR da 345, unos 385 y más de 400 repos en distintas secciones. La tendencia es clara; el número final de la campaña todavía no.
+
+## Cuándo aplicarlo
+
+- Usas Claude Code, Cursor, Gemini CLI o VS Code con repos donde escribe más de una persona o más de una herramienta.
+- Tienes PATs clásicos con alcance amplio en tu máquina.
+- Tus workflows usan Actions de terceros referenciadas por tag.
+
+Si trabajas en un único repo personal, sin colaboradores ni tokens en la máquina, el riesgo es bajo. En cuanto aparece un colaborador o una integración, aplican las cuatro decisiones.
+
+## Qué te llevas
+
+Esta semana: agrega las rutas de agentes a tu `CODEOWNERS`, pon el chequeo de configuración en la CI de tus PRs y cambia los PATs clásicos por tokens de grano fino con expiración. Corre el barrido de indicadores sobre tu carpeta de código. Para el marco general de controles sobre agentes, sigue con [los controles de seguridad para OpenClaw](/es/blog/guia-openclaw-2026-controles-seguridad).
+
+El jueves seguimos con otra lección de la misma semana: qué pasa cuando las llaves de tus proveedores de IA terminan guardadas en tus propias trazas.
