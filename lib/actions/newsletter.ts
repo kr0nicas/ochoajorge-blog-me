@@ -1,37 +1,54 @@
 "use server";
 
+import { createHash } from "node:crypto";
+import { headers } from "next/headers";
+import { Ratelimit } from "@upstash/ratelimit";
 import { Resend } from "resend";
+import { getRedis } from "@/lib/redis";
 import { siteConfig } from "@/lib/utils";
+import { createConfirmToken } from "@/lib/newsletter-token";
+import { NEWSLETTER_FROM, confirmEmail } from "@/lib/newsletter-emails";
 
-// Resend Audience ID — set in .env.local and Vercel env
-const AUDIENCE_ID = process.env.RESEND_AUDIENCE_ID ?? "";
+/** Max confirmation emails per IP per hour. */
+const IP_LIMIT = 3;
+/** Max confirmation emails per day across the whole site (protects the Resend quota). */
+const DAILY_CAP = 30;
+/** One confirmation email per address per day, however many times it is submitted. */
+const PER_EMAIL_TTL_SECONDS = 24 * 60 * 60;
 
 type SubscribeResult =
     | { success: true; message: string }
     | { success: false; error: string };
 
+let ipLimiter: Ratelimit | null = null;
+
 /**
- * Server Action: Subscribe an email to the Resend Audience.
- * Handles duplicates gracefully (Resend returns 409 for existing contacts).
+ * Server Action: double opt-in. The form only sends a confirmation link;
+ * the contact is created (and welcomed) once the link is confirmed in
+ * /api/newsletter/confirm. This stops bots from using the form to send
+ * mail to addresses that never asked for it.
  */
 export async function subscribeToNewsletter(
     _prevState: SubscribeResult | null,
     formData: FormData
 ): Promise<SubscribeResult> {
     const email = formData.get("email")?.toString().trim().toLowerCase();
-    const lang = formData.get("lang")?.toString() ?? "es";
+    const lang = formData.get("lang")?.toString() === "en" ? "en" : "es";
     const isSpanish = lang === "es";
 
-    // Honeypot: people never see the "website" field; bots fill it. Pretend success.
-    if (formData.get("website")?.toString()) {
-        return {
-            success: true,
-            message: isSpanish ? "¡Suscrito!" : "Subscribed!",
-        };
-    }
+    // Same answer whether we sent, skipped a repeat or were rate limited:
+    // it tells a bot nothing about which addresses got through.
+    const pending: SubscribeResult = {
+        success: true,
+        message: isSpanish
+            ? "Revisa tu correo y confirma la suscripción."
+            : "Check your inbox to confirm your subscription.",
+    };
 
-    // Validation
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    // Honeypot: people never see the "website" field; bots fill it. Pretend success.
+    if (formData.get("website")?.toString()) return pending;
+
+    if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return {
             success: false,
             error: isSpanish
@@ -40,9 +57,12 @@ export async function subscribeToNewsletter(
         };
     }
 
-    if (!process.env.RESEND_API_KEY || !AUDIENCE_ID) {
+    const secret = process.env.NEWSLETTER_SECRET;
+    const redis = getRedis();
+    if (!process.env.RESEND_API_KEY || !secret || !redis) {
+        // Fail closed: without the rate limiter the form must not send mail.
         console.error(
-            "[Newsletter] RESEND_API_KEY / RESEND_AUDIENCE_ID not configured"
+            "[Newsletter] RESEND_API_KEY / NEWSLETTER_SECRET / Upstash not configured"
         );
         return {
             success: false,
@@ -52,72 +72,49 @@ export async function subscribeToNewsletter(
         };
     }
 
-    const resend = new Resend(process.env.RESEND_API_KEY);
-
     try {
-        await resend.contacts.create({
-            email,
-            audienceId: AUDIENCE_ID,
-            unsubscribed: false,
+        // Vercel overwrites x-forwarded-for at the edge.
+        const ip =
+            (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+        ipLimiter ??= new Ratelimit({
+            redis,
+            limiter: Ratelimit.slidingWindow(IP_LIMIT, "1 h"),
+            prefix: "ratelimit:newsletter",
         });
+        const { success: ipAllowed } = await ipLimiter.limit(ip);
+        if (!ipAllowed) return pending;
 
-        // Send a welcome email
-        await resend.emails.send({
-            from: "Jorge Ochoa <hello@ochoajorge.me>",
-            to: email,
-            subject: isSpanish
-                ? "👋 Bienvenido al newsletter de Jorge Ochoa"
-                : "👋 Welcome to Jorge Ochoa's newsletter",
-            html: isSpanish
-                ? `
-                    <div style="font-family: system-ui, sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #191919;">
-                        <h1 style="font-size: 24px; font-weight: 700; margin-bottom: 16px;">Bienvenido 👋</h1>
-                        <p style="font-size: 16px; line-height: 1.6; color: #4f4f4f;">
-                            Gracias por suscribirte. Recibirás mis artículos sobre arquitectura de software, Python, Next.js e IA aplicada cuando los publique.
-                        </p>
-                        <p style="font-size: 16px; line-height: 1.6; color: #4f4f4f; margin-top: 16px;">
-                            Promesa: sin spam, sin contenido de relleno. Solo cosas que valen tu tiempo.
-                        </p>
-                        <p style="margin-top: 32px; font-size: 14px; color: #86888a;">
-                            — Jorge Ochoa · <a href="${siteConfig.url}" style="color: #0a66c2;">ochoajorge.me</a>
-                        </p>
-                    </div>
-                `
-                : `
-                    <div style="font-family: system-ui, sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #191919;">
-                        <h1 style="font-size: 24px; font-weight: 700; margin-bottom: 16px;">Welcome 👋</h1>
-                        <p style="font-size: 16px; line-height: 1.6; color: #4f4f4f;">
-                            Thanks for subscribing. You'll receive my articles on software architecture, Python, Next.js, and applied AI as I publish them.
-                        </p>
-                        <p style="font-size: 16px; line-height: 1.6; color: #4f4f4f; margin-top: 16px;">
-                            Promise: no spam, no filler content. Only things worth your time.
-                        </p>
-                        <p style="margin-top: 32px; font-size: 14px; color: #86888a;">
-                            — Jorge Ochoa · <a href="${siteConfig.url}" style="color: #0a66c2;">ochoajorge.me</a>
-                        </p>
-                    </div>
-                `,
+        const emailHash = createHash("sha256").update(email).digest("hex");
+        const firstToday = await redis.set(`newsletter:pending:${emailHash}`, 1, {
+            nx: true,
+            ex: PER_EMAIL_TTL_SECONDS,
         });
+        if (!firstToday) return pending;
 
-        return {
-            success: true,
-            message: isSpanish
-                ? "¡Suscrito! Revisa tu inbox para el email de bienvenida."
-                : "Subscribed! Check your inbox for the welcome email.",
-        };
-    } catch (err: unknown) {
-        // Resend returns 422 for existing contacts in some configurations
-        const message = err instanceof Error ? err.message : String(err);
-        if (message.includes("already exists") || message.includes("422")) {
-            return {
-                success: true,
-                message: isSpanish
-                    ? "¡Ya estás suscrito! Te avisaremos con cada nuevo artículo."
-                    : "You're already subscribed! We'll notify you on each new article.",
-            };
+        const dayKey = `newsletter:daily:${new Date().toISOString().slice(0, 10)}`;
+        const sentToday = await redis.incr(dayKey);
+        if (sentToday === 1) await redis.expire(dayKey, 2 * 24 * 60 * 60);
+        if (sentToday > DAILY_CAP) {
+            console.warn("[Newsletter] daily confirmation cap reached");
+            return pending;
         }
 
-        console.error("[Newsletter] Resend error:", err);
+        const token = createConfirmToken(email, lang, secret);
+        const confirmUrl = `${siteConfig.url}/api/newsletter/confirm?token=${encodeURIComponent(token)}`;
+        const { subject, html } = confirmEmail(lang, confirmUrl);
+
+        // The SDK returns { error } instead of throwing.
+        const { error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
+            from: NEWSLETTER_FROM,
+            to: email,
+            subject,
+            html,
+        });
+        if (error) throw new Error(error.message);
+
+        return pending;
+    } catch (err: unknown) {
+        console.error("[Newsletter] subscribe error:", err);
         return {
             success: false,
             error: isSpanish
