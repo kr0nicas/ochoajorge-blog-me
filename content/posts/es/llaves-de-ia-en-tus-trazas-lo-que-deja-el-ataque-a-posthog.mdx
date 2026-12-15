@@ -1,0 +1,226 @@
+---
+title: "Llaves de IA en tus trazas: lo que deja el ataque a PostHog"
+description: "Un bug en un servidor MCP abrió la cadena que robó 329 llaves de IA guardadas en trazas de PostHog. Limpieza de secretos, salida acotada y credenciales cortas."
+keyPoints:
+  - "En el ataque a PostHog, el atacante entró por el servidor MCP y encontró 329 llaves de proveedores de IA guardadas en texto plano en logs y trazas."
+  - "Las trazas de IA guardan prompts, encabezados y argumentos de herramientas: limpiar secretos antes de escribirlas es parte del pipeline, igual que el muestreo."
+  - "Un servidor MCP que puede llamar a la red interna es un proxy para el atacante; la salida se acota con lista blanca, y las llaves estáticas se cambian por credenciales cortas."
+date: "2026-12-17"
+tags: ["seguridad", "observabilidad", "mcp", "agentes-ia"]
+pillar: "agentes-en-produccion"
+type: "radar"
+lang: "es"
+draft: false
+featured: false
+coverImage: "/og-images/llaves-de-ia-en-tus-trazas-lo-que-deja-el-ataque-a-posthog.jpg"
+coverImageAlt: "Composición geométrica sobre fondo carbón: rectángulos azules y grises superpuestos y un círculo naranja."
+resources:
+  - label: "PostHog security incident, December 2026 — PostHog"
+    url: "https://posthog.com/blog/posthog-attack-dec-2026"
+  - label: "Workload Authorization Grant: an open standard for secure agent access — Anthropic"
+    url: "https://www.claude.com/resources/articles/workload-authorization-grant"
+  - label: "draft-carleton-workload-authz-grant-00 — IETF"
+    url: "https://datatracker.ietf.org/doc/draft-carleton-workload-authz-grant/"
+---
+
+El 12 de diciembre, PostHog publicó el postmortem de un ataque que duró del 6 al 8 de diciembre. El atacante se llevó **329 llaves de proveedores de IA**: 250 de Google, 26 de OpenAI, 25 de Anthropic, 13 de Groq, 12 de OpenRouter y 3 de xAI. Las llaves pertenecían a clientes, y estaban en texto plano dentro de logs de consultas y trazas internas de IA.
+
+El primer paso de la cadena fue un bug en el servidor MCP de PostHog, que permitía enviar solicitudes a servicios internos. El último fue una búsqueda de secretos en datos que la empresa guardaba para depurar sus propias funciones de IA.
+
+El postmortem es de los más honestos que he leído este año. Lo leí con una pregunta concreta: ¿cuántas de esas condiciones existen en lo que yo construyo? Este post es la respuesta, con el código que quedó.
+
+## Qué pasó, en cuatro saltos
+
+Según el reporte de PostHog, la cadena fue así:
+
+1. **Servidor MCP como puerta.** Un bug permitía que el servidor MCP hiciera solicitudes hacia servicios internos. Primera solicitud exitosa: 6 de diciembre, 19:35 UTC.
+2. **Endpoint olvidado.** Con ese acceso, el atacante llegó a un endpoint deprecado con inyección SQL y obtuvo acceso elevado a una cuenta.
+3. **Escalada.** Un bug de validación le permitió subir más privilegios y alcanzar un servidor del data warehouse.
+4. **Cosecha.** Desde ahí buscó secretos en logs de consultas y en trazas internas de IA. Ahí estaban las llaves.
+
+PostHog cerró las rutas por etapas el 8 de diciembre, revocó las llaves con cada proveedor, cerró todas las sesiones y revocó los tokens de apps conectadas. La detección llegó por una herramienta de investigación de logs asistida por IA.
+
+Ningún salto es exótico. SSRF, un endpoint viejo sin retirar y secretos en logs son hallazgos de cualquier auditoría. Lo nuevo es la combinación: **un servidor MCP como primer salto y trazas de IA como botín**.
+
+## Decisión 1: limpiar secretos antes de escribir la traza
+
+Las trazas de un sistema con LLMs guardan mucho más que las de un servicio web clásico. Un span típico lleva el prompt completo, la respuesta, los argumentos de cada herramienta y a veces encabezados HTTP. Si un usuario pega su llave en un prompt, o si una herramienta recibe una llave como argumento, esa llave queda en tu almacenamiento de observabilidad con la retención que hayas configurado.
+
+PostHog lo puso primero en su lista de cambios: quitar llaves y contraseñas de los datos de IA antes de guardarlos. En mis proyectos, ese paso vive en el exportador, antes de que el span salga del proceso:
+
+```python title="secret_scrubber.py"
+import re
+from typing import Any
+
+# Prefixes published by providers plus generic shapes. Extend per stack.
+SECRET_PATTERNS = [
+    re.compile(r"sk-ant-[A-Za-z0-9_\-]{20,}"),          # Anthropic
+    re.compile(r"sk-(proj-)?[A-Za-z0-9_\-]{20,}"),      # OpenAI style
+    re.compile(r"AIza[0-9A-Za-z_\-]{35}"),              # Google API key
+    re.compile(r"gsk_[A-Za-z0-9]{20,}"),                # Groq
+    re.compile(r"sk-or-[A-Za-z0-9_\-]{20,}"),           # OpenRouter
+    re.compile(r"xai-[A-Za-z0-9]{20,}"),                # xAI
+    re.compile(r"gh[pousr]_[A-Za-z0-9]{30,}"),          # GitHub tokens
+    re.compile(r"(?i)bearer\s+[A-Za-z0-9\-._~+/]{20,}=*"),
+]
+SENSITIVE_KEYS = {"authorization", "api_key", "apikey", "x-api-key", "password", "token", "secret"}
+
+
+def scrub_text(value: str) -> str:
+    for pattern in SECRET_PATTERNS:
+        value = pattern.sub("[REDACTED]", value)
+    return value
+
+
+def scrub(value: Any, key: str | None = None) -> Any:
+    """Recursively redact secrets from span attributes, prompts and tool args."""
+    if key and key.lower() in SENSITIVE_KEYS:
+        return "[REDACTED]"
+    if isinstance(value, str):
+        return scrub_text(value)
+    if isinstance(value, dict):
+        return {k: scrub(v, k) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [scrub(v) for v in value]
+    return value
+```
+
+Y el enganche con OpenTelemetry, para que ningún exportador vea el dato original:
+
+```python title="scrubbing_processor.py"
+from opentelemetry.sdk.trace import ReadableSpan, SpanProcessor
+
+from secret_scrubber import scrub
+
+
+class ScrubbingSpanProcessor(SpanProcessor):
+    """Wraps an exporter processor and redacts attributes before export."""
+
+    def __init__(self, inner: SpanProcessor):
+        self.inner = inner
+
+    def on_start(self, span, parent_context=None):
+        self.inner.on_start(span, parent_context)
+
+    def on_end(self, span: ReadableSpan):
+        clean = {k: scrub(v, k) for k, v in (span.attributes or {}).items()}
+        span._attributes = clean  # SDK spans are frozen after end; replace the mapping
+        self.inner.on_end(span)
+
+    def shutdown(self):
+        self.inner.shutdown()
+
+    def force_flush(self, timeout_millis: int = 30000):
+        return self.inner.force_flush(timeout_millis)
+```
+
+Dos notas de diseño. La primera: el reemplazo de `_attributes` usa un atributo interno del SDK, así que conviene fijar la versión y cubrirlo con una prueba. La segunda: el scrubber corre en el proceso de la app, antes de la red. Si solo limpias en el backend de observabilidad, el secreto ya viajó y ya quedó en algún buffer.
+
+La prueba que acompaña al scrubber es la más valiosa del módulo: una lista de llaves falsas con el formato de cada proveedor que uses, y una aserción de que ninguna sobrevive. Cuando agregas un proveedor, agregas su formato a la prueba. Lo conecté a la [instrumentación de trazas que describí para sistemas de IA](/es/blog/observabilidad-sistemas-ia-trazas-opentelemetry), y el costo en latencia es despreciable frente a una llamada al modelo.
+
+## Decisión 2: el servidor MCP no habla con la red interna
+
+El primer salto fue que el servidor MCP pudiera hacer solicitudes a servicios internos. Un servidor MCP que obtiene URLs, consulta APIs o abre recursos por nombre es, por diseño, algo que hace solicitudes en nombre de otro. Si el destino no está acotado, es un proxy hacia tu red.
+
+La defensa tiene dos capas. La de red es la más fuerte: el servidor MCP corre en un segmento que no alcanza el data warehouse ni los paneles internos. PostHog lo aplicó al bloquear el acceso interno del servidor MCP. La de código es la que puedes poner hoy:
+
+```python title="egress_guard.py"
+import ipaddress
+import socket
+from urllib.parse import urlparse
+
+ALLOWED_HOSTS = {"api.github.com", "api.example-partner.com"}
+
+
+class EgressDenied(Exception):
+    pass
+
+
+def check_url(url: str) -> str:
+    """Allow only listed hosts that resolve to public addresses."""
+    parsed = urlparse(url)
+    if parsed.scheme != "https":
+        raise EgressDenied(f"scheme not allowed: {parsed.scheme}")
+    host = parsed.hostname or ""
+    if host not in ALLOWED_HOSTS:
+        raise EgressDenied(f"host not in allowlist: {host}")
+    for info in socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP):
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+            raise EgressDenied(f"{host} resolves to non-public {ip}")
+    return url
+```
+
+La lista blanca va primero porque es la que corta el caso general. La verificación de IP cubre el truco de un dominio permitido que resuelve a una dirección interna. Para cerrar del todo el ataque de rebinding de DNS, la conexión debe usar la IP ya verificada, y eso se resuelve mejor con un proxy de salida que con código en cada herramienta.
+
+Este es el mismo principio de [permisos en cero para servidores MCP](/es/blog/agentes-atacando-servidores-mcp-tres-controles-para-tus-agentes): cada herramienta declara a dónde puede ir, y todo lo demás falla.
+
+## Decisión 3: credenciales cortas para agentes
+
+PostHog anunció que avanza hacia tokens de corta duración. La misma semana, el 8 de diciembre, Anthropic presentó el **Workload Authorization Grant (WAG)**, un borrador de IETF firmado por ingenieros de Anthropic, Defakto, Okta, OpenAI y Ping Identity. Está en beta pública en Claude Tag y en beta privada en Managed Agents.
+
+La idea del borrador es simple y encaja con lo que dejó este ataque:
+
+1. La plataforma que ejecuta el agente firma un JWT corto que lo identifica. El `sub` es un identificador opaco y no reasignable del agente.
+2. El agente presenta ese JWT al servidor de autorización con el grant estándar `jwt-bearer` y un parámetro `resource` que nombra el destino.
+3. El servidor de autorización valida la firma contra la lista de emisores de confianza y entrega un access token corto, restringido a esa audiencia. **Sin refresh tokens.**
+4. Para retirar al agente, la plataforma deja de firmar. El acceso residual dura lo que duren los tokens vigentes.
+
+Lo que esto cambia: el agente deja de cargar una llave estática que vive meses en una variable de entorno, en un log o en una traza. Si un atacante roba un token, lo que obtiene caduca pronto y sirve para un solo destino.
+
+Mientras WAG madura, el patrón se puede aplicar con lo que ya tienes. Un emisor interno de tokens de vida corta por agente, con audiencia fija, cubre la mayor parte:
+
+```python title="agent_tokens.py"
+import time
+import uuid
+
+import jwt  # PyJWT
+
+ISSUER = "https://agents.internal.example"
+TTL_SECONDS = 300
+
+
+def mint_agent_token(agent_id: str, audience: str, private_key: str) -> str:
+    """Short-lived, audience-bound token for one agent and one destination."""
+    now = int(time.time())
+    claims = {
+        "iss": ISSUER,
+        "sub": agent_id,
+        "aud": audience,
+        "iat": now,
+        "exp": now + TTL_SECONDS,
+        "jti": str(uuid.uuid4()),
+    }
+    return jwt.encode(claims, private_key, algorithm="ES256")
+```
+
+Cinco minutos de vida y una audiencia por destino. El `jti` permite rastrear cada uso en los logs del servidor que lo recibe, que es exactamente lo que el borrador de WAG propone para atribución.
+
+## Para qué te sirve esta semana
+
+Si tu producto deja que los clientes conecten sus propias llaves de IA, tienes la misma superficie que PostHog. Las llaves entran por formularios, por encabezados o por argumentos de herramientas, y cualquiera de esos caminos puede terminar en un log.
+
+Tres búsquedas te dicen dónde estás parado:
+
+- Busca en tu almacenamiento de logs y trazas los prefijos de llaves de los proveedores que usas. Si aparece uno, ya tienes el problema.
+- Lista los endpoints deprecados que siguen respondiendo. El segundo salto del ataque fue uno de esos.
+- Revisa a qué hosts puede conectarse cada servidor MCP que expones.
+
+## Lo que no resuelve
+
+- **Patrones incompletos.** El scrubber detecta formatos conocidos. Una llave con formato propio de un proveedor pequeño pasa. Las llaves de clientes deberían guardarse cifradas en un almacén de secretos y referenciarse por ID en todo lo demás.
+- **WAG es un borrador.** Las consideraciones de seguridad del documento están marcadas como pendientes en varias secciones, incluida la prueba de posesión. Un token robado sigue siendo usable durante su vida corta.
+- **Las rutas internas.** El guard de salida cubre las herramientas que lo usan. Una dependencia que hace solicitudes por su cuenta lo esquiva. Por eso la segmentación de red es la capa principal.
+
+## Cuándo aplicarlo
+
+- Guardas prompts, respuestas o argumentos de herramientas en logs o trazas.
+- Tus clientes conectan sus llaves de proveedores de IA a tu producto.
+- Expones un servidor MCP que hace solicitudes de red.
+- Tus agentes usan llaves estáticas de larga duración.
+
+## Qué te llevas
+
+Esta semana: agrega un scrubber de secretos antes del exportador de trazas, con una prueba por cada proveedor que uses. Acota la salida de tus servidores MCP con una lista blanca y, si puedes, con un segmento de red propio. Empieza a cambiar llaves estáticas de agentes por tokens de cinco minutos con audiencia fija. Para ver dónde concentrar estas reglas, sigue con [el MCP gateway de Eon](/es/blog/eon-y-el-mcp-gateway-de-2-dias-a-2-minutos-para-humanos-y-agentes).
+
+El sábado cerramos la semana con una decisión de costo: rutear cada turno de un agente al modelo que le toca.
