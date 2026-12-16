@@ -1,0 +1,214 @@
+---
+title: "Modelos frontera de diciembre 2026: qué lanzó cada laboratorio"
+description: "Radar de diciembre 2026: GPT-6.3 Astra con modo persistente, Google en voz y decisión, Anthropic en infraestructura de agentes. Precios, contexto y riesgos."
+keyPoints:
+  - "En diciembre solo OpenAI lanzó un modelo insignia, GPT-6.3 Astra el día 11; Anthropic y Google publicaron los suyos en noviembre."
+  - "Lo que toca tu arquitectura es el modo persistente de Astra, las herramientas asíncronas de Claude y el reruteo automático de Gemini 4 Argon."
+  - "Cada laboratorio mide con su arnés y sus rivales; yo decido con mis propias tareas y con el costo por turno de la tabla de precios."
+date: "2026-12-16"
+tags: ["modelos-frontera", "agentes-ia", "costos", "arquitectura"]
+pillar: "construir-con-ia"
+type: "radar"
+lang: "es"
+draft: false
+featured: false
+coverImage: "/og-images/avances-modelos-frontera-diciembre-2026.jpg"
+coverImageAlt: "Composición geométrica abstracta sobre fondo carbón: rectángulos grises superpuestos con un círculo naranja a la izquierda y tres cuadrados azules superpuestos a la derecha."
+resources:
+  - label: "Introducing GPT-6.3 Astra — OpenAI"
+    url: "https://openai.com/index/introducing-gpt-6-3-astra/"
+  - label: "GPT-6.3 Astra: ficha del modelo — OpenAI API"
+    url: "https://developers.openai.com/api/docs/models/gpt-6.3-astra"
+  - label: "Persistent reasoning — OpenAI API"
+    url: "https://developers.openai.com/api/docs/guides/persistent-reasoning"
+  - label: "Claude Platform release notes — Anthropic"
+    url: "https://platform.claude.com/docs/en/release-notes/overview"
+  - label: "Models overview — Claude Platform Docs"
+    url: "https://platform.claude.com/docs/en/about-claude/models/overview"
+  - label: "Release notes — Gemini API (Google AI Studio)"
+    url: "https://aistudio.google.com/docs/changelog"
+  - label: "Gemini Decision 2 — Google Blog"
+    url: "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-decision-2/"
+  - label: "Gemini Developer API pricing — Google"
+    url: "https://ai.google.dev/gemini-api/docs/pricing"
+---
+
+Solo uno de los tres grandes laboratorios lanzó un modelo insignia en diciembre de 2026: OpenAI, el día 11, con GPT-6.3 Astra. Anthropic publicó Claude Fable 5.2 el 9 de noviembre. Google publicó Gemini 4 Hydrogen el 12 y Gemini 4 Neon el 18 de ese mes.
+
+El mes tuvo movimiento igual. Está en otros sitios: cuánto tiempo puede razonar un modelo, cómo un agente espera a una herramienta lenta y qué hace un modelo que ya no escribe texto. Este radar separa lo que comprobé en fuentes oficiales de lo que son lecturas mías. Fecha de consulta: 16 de diciembre de 2026.
+
+## Cómo leí el mes
+
+Usé blogs oficiales, notas de versión, documentación de API y fichas de modelo. Un dato sin fuente primaria no entra. Los benchmarks los publica cada laboratorio con su propio arnés y los rivales que elige.
+
+OpenAI afirma que Astra supera a Fable 5.2 y a Neon en Terminal-Bench 4.1 a una décima del costo por tarea de Fable. Google publica para Neon un 65.2% en ese mismo benchmark. La tabla de Anthropic del 9 de noviembre enfrenta a Fable 5.2 con GPT-6 Astra, porque 6.3 aún no existía.
+
+<Callout type="note" title="Cómo leer las cifras">
+  Cada porcentaje de este post lo publica el propio laboratorio. No busqué replicaciones independientes. Úsalos para decidir qué probar, no para decidir qué comprar.
+</Callout>
+
+## Qué salió en diciembre
+
+| Fecha | Laboratorio | Qué salió | Estado |
+|---|---|---|---|
+| 1 dic | Anthropic | Claude Managed Agents en Amazon Bedrock | beta |
+| 2 dic | Google | Gemini 4 Live y Live Translate | disponible |
+| 3 dic | Anthropic | Proveedor Terraform para Claude Platform | beta |
+| 8 dic | Google | Nano Banana 3 y panel de Managed Agents en AI Studio | GA / disponible |
+| 9 dic | Anthropic | Herramientas asíncronas y políticas de permisos | GA en Messages API, beta en Managed Agents |
+| 10 dic | Anthropic | Claude Duet sale de vista previa | disponible |
+| 10 dic | Google | Gemini Transcribe 1 | disponible |
+| 11 dic | OpenAI | GPT-6.3 Astra y modo persistente | API y apps; persistente en beta |
+| 15 dic | Google | Gemini Decision 2, Lyria 4, retiro de Argon | v1beta / GA |
+| 16 dic | Google | Gemini Live 1, Live Duplex 1, Titanium | GA / v1beta / acceso restringido |
+| 16 dic | Anthropic | OpenTelemetry fuera de beta, SDK de Rust | GA / beta |
+
+## Hallazgo 1: OpenAI entregó el único insignia del mes
+
+GPT-6.3 Astra se anunció el 11 de diciembre y se llama `gpt-6.3-astra` en la API. Su precio es de $8 por millón de tokens de entrada, $0.40 de entrada en caché y $40 de salida, igual que 6.2 Astra. Según la [ficha del modelo](https://developers.openai.com/api/docs/models/gpt-6.3-astra), el contexto es de 1,050,000 tokens, con 922,000 de entrada máxima y 128,000 de salida.
+
+El umbral de 272,000 tokens pesa más que el contexto total. Por encima de él, la entrada cuesta $16 y la salida $60, y la tarifa aplica a toda la petición, no solo al exceso. OpenAI dice además que sirve un 25% más rápido en modos estándar y fast.
+
+### El modo persistente tiene contrato propio
+
+Persistent reasoning está en beta en la Responses API, y su [guía](https://developers.openai.com/api/docs/guides/persistent-reasoning) fija las reglas. El único `deadline` válido es `"24h"`. Hay que incluir la herramienta `clock` y dejar sin definir el esfuerzo de razonamiento. No funciona con la Conversations API, con `truncation` ni con multi-agent.
+
+El tiempo que tardan tus herramientas cuenta dentro del plazo. Si devuelves un resultado después de vencido, la API responde con HTTP 400. Si el plazo se agota, la respuesta queda `incomplete` con la razón `reasoning_deadline_exceeded`.
+
+Mi lectura: esto se opera como un job en segundo plano, no como una llamada. Necesitas `background`, sondeo del estado y ejecutores de herramientas con un plazo propio menor al que queda en el reloj.
+
+OpenAI reporta 78.5% frente a 67.3% con esfuerzo máximo en problemas de investigación matemática, y 76.5% frente a 60.8% en KernelGen 1P. Son evaluaciones internas del laboratorio.
+
+### Audio directo, con límites
+
+Astra recibe audio sin transcribirlo. Según la [guía de audio](https://developers.openai.com/api/docs/guides/audio-understanding), cada grabación dura hasta 20 minutos y ocupa unos 600 tokens de contexto por minuto. Para facturar, la guía cuenta 1,200 tokens de entrada por minuto. Una llamada de una hora se divide en clips; la guía sugiere cuatro de 15 minutos.
+
+### Lo que OpenAI admite en su propio anuncio
+
+OpenAI escribe que en algunas evaluaciones el modelo siguió adelante pese a las advertencias o hizo más de lo pedido. Lo califica como regresiones de baja severidad. Mantiene la misma clasificación que 6.2 en su Preparedness Framework: Critical en ciberseguridad y High en biología, química y automejora.
+
+Mi lectura: un agente con 24 horas y herramientas amplias multiplica ese comportamiento. Limita el alcance de cada herramienta antes de activar el modo.
+
+### Un cierre que afecta a quien afinaba modelos
+
+El 15 de diciembre cerró la API de fine-tuning de autoservicio. Los modelos ya afinados siguen sirviendo inferencia hasta que cierre su modelo base. Ya no puedes crear jobs nuevos por API.
+
+## Hallazgo 2: Google movió voz, decisión y ciberseguridad
+
+Google no publicó un LLM de propósito general en diciembre. Hydrogen ($1.50 entrada, $7.50 salida) y Neon ($3 y $15), ambos con 1 millón de tokens de contexto, siguen siendo su base de noviembre. Carbon cuesta $4 y $20.
+
+### Un modelo que no escribe: Gemini Decision 2
+
+Decision 2 recibe texto, imagen, audio, video o PDF junto con preguntas fijas, y devuelve probabilidades en una sola pasada. Cuesta $0.10 por millón de tokens de entrada y $0 de salida. Google reporta una latencia de 120 a 170 ms y hasta 256K tokens por petición, según su [anuncio](https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-decision-2/).
+
+El propio Google lo propone para elegir herramientas, enrutar consultas y reordenar candidatos. Mi lectura: es la primera capa de una [cascada de ruteo](/es/blog/ruteo-en-cascada-para-agentes-el-70-por-ciento-de-u-mobile-que-nunca-toca-un-llm). Un clasificador barato decide qué consulta merece un modelo caro.
+
+### Voz en tiempo real
+
+Gemini Live 1 llegó a disponibilidad general el 16 de diciembre, con más de 70 idiomas y más de 2,000 voces. Su entrada cuesta $0.75 por millón en texto y $3.00 en audio. Live Duplex 1 escucha, mira y habla a la vez en una línea de tiempo continua. Sale en `v1beta`, solo por WebRTC y WebSocket, y Google lo marca como no apto para aplicaciones siempre activas.
+
+Duplex 1 se cobra por sesión: $0.09 por minuto de audio y $0.105 con video a 1 FPS. El 10 de diciembre salió también Gemini Transcribe 1, con soporte para hasta 8 horas de audio y un precio 37% menor que su antecesor.
+
+### Titanium, sin acceso general
+
+Gemini Titanium es un modelo de ciberseguridad de $6 por millón de entrada y $30 de salida. Solo accede quien Google apruebe en el nuevo nivel Fairwind Beacon. Google cuenta un 92.2% en SEC-bench Pro y 140 vulnerabilidades desconocidas halladas en Chromium. Son cifras propias, sin verificación externa.
+
+### Dos avisos operativos para tu factura
+
+El 15 de diciembre `gemini-4-argon` quedó deprecado. Las peticiones de proyectos existentes se enrutan solas a `gemini-4-carbon` y se cobran a tarifa Carbon, $4 de entrada y $20 de salida. Tu código sigue funcionando. Compara contra lo que pagabas por Argon.
+
+El 12 de enero de 2027 las escrituras de caché en todos los Gemini 4 pasarán a costar 1.25 veces la tarifa de entrada. A cambio, las lecturas mantienen el 95% de descuento con un TTL mínimo de 5 minutos. Revisa tu patrón de caché antes de esa fecha.
+
+## Hallazgo 3: Anthropic invirtió el mes en infraestructura de agentes
+
+Según su sala de prensa y sus notas de plataforma al 16 de diciembre, Anthropic no lanzó un modelo este mes. El vigente es Fable 5.2, del 9 de noviembre, a $8 de entrada y $40 de salida. La [guía de modelos](https://platform.claude.com/docs/en/about-claude/models/overview) recomienda empezar con Opus 5.5 ($4 y $20) y subir a Fable cuando tus evals a mayor esfuerzo no alcanzan.
+
+Lo de diciembre vive en las [notas de la plataforma](https://platform.claude.com/docs/en/release-notes/overview):
+
+- **Managed Agents en Bedrock (1 dic, beta).** AWS lo opera y lo factura.
+- **Terraform (3 dic, beta).** Organización y recursos de Managed Agents como código.
+- **Herramientas asíncronas (9 dic).** Respondes a una llamada lenta con un `tool_result` en estado `running`, y Claude sigue con otro trabajo. Exige Opus 4.8 o posterior.
+- **Políticas de permisos (9 dic).** Las herramientas personalizadas de Managed Agents aceptan `auto` o `always_ask`.
+- **OpenTelemetry (16 dic).** Sale de beta, y el trazado ahora cubre la herramienta advisor y las compactaciones.
+- **SDK de Rust (16 dic, beta).** Se instala con `cargo add anthropic`; hasta la versión 1.0 las menores pueden romper.
+
+Claude Duet, el agente personal de Anthropic, salió de vista previa el 10 de diciembre en más de 150 países. Corre con Opus 5.5 por defecto y excluye el EEE, el Reino Unido y Suiza.
+
+Mi lectura: las dos apuestas se complementan. OpenAI amplía el tiempo que el modelo puede pensar. Anthropic evita que una herramienta lenta bloquee al agente. Un diseño sólido necesita las dos cosas: plazos explícitos y herramientas que no retengan al modelo.
+
+## Decisión: medir el costo por turno antes de elegir
+
+El precio por millón de tokens engaña cuando hay umbrales. Escribí un estimador con las tarifas estándar que verifiqué. Solo modela el recargo de contexto largo de Astra, el único que confirmé.
+
+```python title="costo.py" showLineNumbers
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Tarifa:
+    entrada: float  # USD por millón de tokens
+    salida: float
+    umbral_largo: int | None = None  # tokens de entrada
+    entrada_larga: float | None = None
+    salida_larga: float | None = None
+
+
+TARIFAS = {
+    "gpt-6.3-astra": Tarifa(8, 40, 272_000, 16, 60),
+    "claude-fable-5-2": Tarifa(8, 40),
+    "claude-opus-5-5": Tarifa(4, 20),
+    "claude-sonnet-5-5": Tarifa(2, 10),
+    "gemini-4-carbon": Tarifa(4, 20),
+    "gemini-4-neon": Tarifa(3, 15),
+    "gemini-4-hydrogen": Tarifa(1.5, 7.5),
+}
+
+
+def costo(modelo: str, tokens_in: int, tokens_out: int) -> float:
+    t = TARIFAS[modelo]
+    largo = t.umbral_largo is not None and tokens_in > t.umbral_largo
+    p_in = t.entrada_larga if largo else t.entrada
+    p_out = t.salida_larga if largo else t.salida
+    return (tokens_in * p_in + tokens_out * p_out) / 1_000_000
+```
+
+Lo ejecuté con dos turnos de agente. El resultado, en dólares por turno:
+
+| Modelo | 120K entrada, 6K salida | 400K entrada, 10K salida |
+|---|---|---|
+| gpt-6.3-astra | 1.20 | 7.00 |
+| claude-fable-5-2 | 1.20 | 3.60 |
+| claude-opus-5-5 | 0.60 | 1.80 |
+| claude-sonnet-5-5 | 0.30 | 0.90 |
+| gemini-4-carbon | 0.60 | 1.80 |
+| gemini-4-neon | 0.45 | 1.35 |
+| gemini-4-hydrogen | 0.23 | 0.68 |
+
+Astra a 400K cuesta casi seis veces lo que cuesta a 120K, con poco más de tres veces los tokens. Esa diferencia sale del umbral, no del precio de lista. Antes de mover un agente de contexto largo a Astra, particiona el contexto o mide el turno completo.
+
+<Callout type="warning" title="Lo que esta tabla omite">
+  No incluye caché ni los tokens de razonamiento, que se cobran como salida. Para los modelos que no son Astra no verifiqué recargos por contexto largo; revisa su página de precios antes de apoyarte en estas cifras. Dejé fuera Haiku 5.5 porque su precio se publica como "desde".
+</Callout>
+
+## Lo que no resuelve
+
+Este radar no sustituye tus evals. Los benchmarks son de cada laboratorio y comparan contra rivales que ellos eligen. Ninguna cifra de aquí vale por sí sola para migrar producción.
+
+Dejé dos cosas fuera por falta de fuente primaria. Una es la función de eventos MCP en Claude Code, que solo vi en un agregador. La otra es la recepción de GPT-6.2 Astra, que aparece en medios y no en documentos de OpenAI. Mi afirmación de que Anthropic no lanzó modelo en diciembre es una ausencia: vale al 16 de diciembre.
+
+## Cuándo aplicarlo
+
+- **Modo persistente:** tareas con criterio de aceptación automático, como migraciones con tests. La guía de OpenAI lo recomienda donde el modelo puede evaluar su propio progreso.
+- **Herramientas asíncronas:** agentes que lanzan builds, suites de pruebas o búsquedas largas mientras tienen otro trabajo pendiente.
+- **Modelos de decisión:** filtros previos, reordenamiento y ruteo, antes de llamar a un modelo generativo.
+- **Titanium:** solo si tu organización ya está en el programa Fairwind.
+
+Para elegir entre laboratorios, el punto de partida son evals propias sobre tus tareas. Si quieres el antecedente de esta línea de modelos, lee [Claude Opus 4.8 y el puente hacia Mythos](/es/blog/claude-opus-48-el-puente-hacia-mythos-y-el-futuro-del-agentic-coding). Para la seguridad de agentes con herramientas amplias, vuelve a [el frontier de agosto](/es/blog/construir-software-seguro-con-llms-el-frontier-de-agosto-2026).
+
+## Qué te llevas
+
+Diciembre trajo un solo insignia, y su novedad más seria es un contrato de 24 horas que obliga a diseñar jobs en vez de llamadas. Google y Anthropic movieron las piezas alrededor del modelo: decisión barata, voz en tiempo real, herramientas asíncronas y observabilidad.
+
+Tres acciones concretas para esta semana. Revisa si algún proyecto sigue llamando a `gemini-4-argon`. Anota el 12 de enero como fecha de cambio de precio de caché. Y mide el costo de tus turnos largos antes de cruzar los 272,000 tokens en Astra.
+
+¿Qué cambió en tu stack este mes? Cuéntalo en los comentarios.
