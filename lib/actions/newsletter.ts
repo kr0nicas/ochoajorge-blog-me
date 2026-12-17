@@ -7,6 +7,7 @@ import { Resend } from "resend";
 import { getRedis } from "@/lib/redis";
 import { siteConfig } from "@/lib/utils";
 import { createConfirmToken } from "@/lib/newsletter-token";
+import { FORM_TOKEN_TTL_MS, checkFormToken, createFormToken } from "@/lib/newsletter-form-token";
 import { NEWSLETTER_FROM, confirmEmail } from "@/lib/newsletter-emails";
 
 /** Max confirmation emails per IP per hour. */
@@ -21,6 +22,15 @@ type SubscribeResult =
     | { success: false; error: string };
 
 let ipLimiter: Ratelimit | null = null;
+
+/**
+ * Server Action the form calls once it is on screen. Returns a signed,
+ * timestamped token, or null when the newsletter is not configured.
+ */
+export async function getNewsletterFormToken(): Promise<string | null> {
+    const secret = process.env.NEWSLETTER_SECRET;
+    return secret ? createFormToken(secret) : null;
+}
 
 /**
  * Server Action: double opt-in. The form only sends a confirmation link;
@@ -72,7 +82,32 @@ export async function subscribeToNewsletter(
         };
     }
 
+    // Anti-bot: the form must have been loaded by a browser that ran its
+    // JavaScript, at least a few seconds ago, and each token works once.
+    const formCheck = checkFormToken(formData.get("formToken")?.toString(), secret);
+    if (!formCheck.ok) {
+        console.warn(`[Newsletter] form token rejected: ${formCheck.reason}`);
+        if (formCheck.reason === "expired") {
+            return {
+                success: false,
+                error: isSpanish
+                    ? "El formulario llevaba mucho tiempo abierto. Inténtalo de nuevo."
+                    : "This form was open for a long time. Please try again.",
+            };
+        }
+        return pending;
+    }
+
     try {
+        const freshToken = await redis.set(`newsletter:form:${formCheck.nonce}`, 1, {
+            nx: true,
+            ex: Math.ceil(FORM_TOKEN_TTL_MS / 1000),
+        });
+        if (!freshToken) {
+            console.warn("[Newsletter] form token rejected: reused");
+            return pending;
+        }
+
         // Vercel overwrites x-forwarded-for at the edge.
         const ip =
             (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
