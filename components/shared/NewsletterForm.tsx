@@ -1,9 +1,9 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Mail, ArrowRight, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
-import { subscribeToNewsletter } from "@/lib/actions/newsletter";
+import { getNewsletterFormToken, subscribeToNewsletter } from "@/lib/actions/newsletter";
 
 /* ── Submit button (reads formStatus internally) ──────────────── */
 function SubmitButton({ lang }: { lang: string }) {
@@ -40,6 +40,25 @@ function Honeypot() {
     );
 }
 
+/* ── Anti-bot token: fetched once the form is on screen, renewed after each try ── */
+function useFormToken(attempt: unknown) {
+    const [token, setToken] = useState("");
+    useEffect(() => {
+        let active = true;
+        getNewsletterFormToken()
+            .then((value) => {
+                if (active) setToken(value ?? "");
+            })
+            .catch(() => {
+                if (active) setToken("");
+            });
+        return () => {
+            active = false;
+        };
+    }, [attempt]);
+    return token;
+}
+
 /* ── Main component ───────────────────────────────────────────── */
 interface NewsletterFormProps {
     lang?: string;
@@ -54,6 +73,7 @@ export function NewsletterForm({ lang = "es", variant = "full", idSuffix = "foot
     const formRef = useRef<HTMLFormElement>(null);
 
     const [state, action] = useActionState(subscribeToNewsletter, null);
+    const formToken = useFormToken(state);
 
     // Reset form on successful submission
     useEffect(() => {
@@ -69,6 +89,7 @@ export function NewsletterForm({ lang = "es", variant = "full", idSuffix = "foot
             <div>
                 <form ref={formRef} action={action} className="flex gap-2">
                     <input type="hidden" name="lang" value={lang} />
+                    <input type="hidden" name="formToken" value={formToken} />
                     <Honeypot />
                     <label htmlFor={`newsletter-email-compact-${idSuffix}`} className="sr-only">
                         {isSpanish ? "Tu email" : "Your email"}
@@ -150,6 +171,7 @@ export function NewsletterForm({ lang = "es", variant = "full", idSuffix = "foot
                             className="mt-6"
                         >
                             <input type="hidden" name="lang" value={lang} />
+                            <input type="hidden" name="formToken" value={formToken} />
                             <Honeypot />
                             <label htmlFor="newsletter-email-full" className="sr-only">
                                 {isSpanish ? "Tu email" : "Your email"}
