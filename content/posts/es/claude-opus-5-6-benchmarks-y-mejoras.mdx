@@ -1,0 +1,215 @@
+---
+title: "Claude Opus 5.6: benchmarks frente a 5.5 y lo que cambia"
+description: "Claude Opus 5.6 salió el 21 de diciembre de 2026 al mismo precio que 5.5. Benchmarks de código y visión, regresiones, costo por esfuerzo y cambios que rompen."
+keyPoints:
+  - "Opus 5.6 salió el 21 de diciembre de 2026 al mismo precio que 5.5: $4 y $20 por millón de tokens, con 1 millón de contexto."
+  - "Sube en código agéntico, visión y CAD, y baja en ProgramBench sin contador de contexto, GDPval-AA y PhysicianBench."
+  - "Todas las cifras son del laboratorio. El costo real lo mueven el nivel de esfuerzo, los fallbacks y los cambios que rompen tu código."
+date: "2026-12-21"
+tags: ["claude", "modelos-frontera", "benchmarks", "agentes-ia"]
+pillar: "construir-con-ia"
+type: "radar"
+lang: "es"
+draft: true
+featured: false
+coverImage: "/og-images/claude-opus-5-6-benchmarks-y-mejoras.jpg"
+coverImageAlt: "Composición abstracta sobre fondo carbón con líneas verticales tenues: rectángulos redondeados en azul marino, azul intenso y gris, algunos superpuestos, y un círculo naranja arriba a la derecha."
+resources:
+  - label: "Introducing Claude Opus 5.6 and Claude Sonnet 5.6 — Anthropic"
+    url: "https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6"
+  - label: "Claude Opus 5.6: ficha del modelo — Claude Platform Docs"
+    url: "https://platform.claude.com/docs/en/models/opus-5-6/overview"
+  - label: "What's new in Claude Opus 5.6 — Claude Platform Docs"
+    url: "https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6"
+  - label: "Claude Opus 5.6 migration guide — Claude Platform Docs"
+    url: "https://platform.claude.com/docs/en/models/opus-5-6/migration-guide"
+  - label: "Pricing — Claude Platform Docs"
+    url: "https://platform.claude.com/docs/en/about-claude/pricing"
+  - label: "Claude Opus 5.6 and Sonnet 5.6 System Card — Anthropic"
+    url: "https://www.anthropic.com/document/claude-opus-5-6-sonnet-5-6-system-card"
+  - label: "Claude Opus 5.5: ficha del modelo — Claude Platform Docs"
+    url: "https://platform.claude.com/docs/en/models/opus-5-5/overview"
+---
+
+Claude Opus 5.6 salió el 21 de diciembre de 2026, 90 días después de Opus 5.5, y cuesta lo mismo: $4 por millón de tokens de entrada y $20 de salida. El precio de lista no cambia. Cambian el costo de cada tarea, el modelo que responde cuando un clasificador interviene y las peticiones que ahora devuelven un 400.
+
+Escribo el mismo día del lanzamiento. Mis fuentes son el anuncio, la ficha del modelo, la página de precios, la guía de migración y la system card de Anthropic. Fecha de consulta: 21 de diciembre de 2026. No corrí el modelo yo mismo.
+
+## Qué confirmé del lanzamiento
+
+Anthropic lo anunció junto con Sonnet 5.6 en [su sala de prensa](https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6) el 21 de diciembre. La [ficha del modelo](https://platform.claude.com/docs/en/models/opus-5-6/overview) fija el mismo día como fecha de lanzamiento y el ID `claude-opus-5-6`. Está disponible en la Claude Platform, Amazon Web Services, Google Cloud y Microsoft Foundry.
+
+El [radar de diciembre](/es/blog/avances-modelos-frontera-diciembre-2026) decía que Anthropic no había lanzado modelo ese mes. Era cierto el 16 de diciembre. Ya no lo es.
+
+| Especificación | Opus 5.5 | Opus 5.6 |
+|---|---|---|
+| Lanzamiento | 22 sep 2026 | 21 dic 2026 |
+| Precio entrada / salida (MTok) | $4 / $20 | $4 / $20 |
+| Contexto / salida máxima | 1M / 128K | 1M / 128K |
+| Esfuerzo por defecto | `medium` | `medium` |
+| Corte de conocimiento | jun 2026 | oct 2026 |
+| Retención de datos | sin requisito | 30 días obligatorios, salvo ZDR elegible |
+| Salida extendida en Batch (beta) | 300K | no disponible |
+| Herramientas estrictas por petición | 20 | 256 |
+
+Mirando más atrás, según la [página de precios](https://platform.claude.com/docs/en/about-claude/pricing) Opus 4.1 costaba $15 y $75. De Opus 4.5 a Opus 5 el precio fue $5 y $25. Opus 5.5 lo bajó a $4 y $20, y 5.6 lo mantiene. Opus 4.5 tenía 200K de contexto y 64K de salida; desde 4.6 son 1M y 128K.
+
+## Cómo leí los benchmarks
+
+Todas las cifras de este post salen de la [system card](https://www.anthropic.com/document/claude-opus-5-6-sonnet-5-6-system-card), es decir, del propio laboratorio. Algunas las ejecutó un tercero (Cognition, Cursor, Artificial Analysis, Harvey) y Anthropic las reporta. No encontré replicaciones independientes fuera de la tarjeta.
+
+Comparo solo modelos Claude en la misma fila, con el mismo esfuerzo y el mismo arnés. Dejé fuera las cifras de OpenAI y Google de la tabla de Anthropic, porque la propia tarjeta avisa de que sus configuraciones pueden diferir.
+
+<Callout type="warning" title="Una comparación que descarté">
+  En Remote Labor Index, Scale AI reporta 52.9% para Opus 5.6 y 21.3% para Opus 5.5. El 5.6 corrió en esfuerzo máximo con compactación a 250K tokens. El 5.5 corrió en esfuerzo alto con ventana de 200K. Las condiciones difieren, así que no cuento esa diferencia.
+</Callout>
+
+## Hallazgo 1: mejora clara en código agéntico
+
+| Benchmark | Opus 5.5 | Opus 5.6 | Lo ejecutó | Condiciones |
+|---|---|---|---|---|
+| FrontierCode 2.0 | 47.3% (Max) | 57.6% (Xhigh) | Cognition | mejor esfuerzo de cada modelo, una corrida de 5 intentos |
+| CursorBench 4.1 | 58.1% (Max) | 63.9% (Max) | Cursor | arnés de producción de Cursor |
+| Terminal-Bench 4.1 | 69.2% | 73.0% | Anthropic | Max, Claude Code `--bare`, sin internet, ±1.7 pts |
+| Terminal-Bench-Science 0.1 | 58.7% | 79.3% | Anthropic | Max, ±4.0 pts; la cifra de 5.5 es de una corrida anterior |
+| OSWorld 2.1 (offline), parcial | 87.2% | 89.9% | Anthropic | Max, 82 tareas |
+
+La mejora en Terminal-Bench 4.1 son 3.8 puntos con un error estándar de ±1.7. Es modesta. Además, el 15.2% de las peticiones del 5.6 pasó por un modelo de fallback, así que parte de ese 73.0% lo respondió otro modelo.
+
+FrontierCode trae el dato que más me sirve. Opus 5.6 costó $3.12 por tarea en Xhigh y Opus 5.5 costó $12.87 en su mejor nivel. En los cinco niveles de esfuerzo, el 5.6 puntuó entre 55.7% y 57.6%, y en Low costó $1.28 por tarea. Es una sola corrida; la propia tarjeta dice que diferencias pequeñas pueden no significar nada.
+
+En equipos grandes de agentes, 10 agentes con Opus 5.6 sacaron 0.63 en la tarea del clasificador de imágenes frente a 0.52 de 100 agentes con Fable 5.2. Esa prueba duró 18 horas y corrió sin salvaguardas ni fallbacks.
+
+## Hallazgo 2: visión, CAD y robótica simulada
+
+| Benchmark | Opus 5.5 | Opus 5.6 |
+|---|---|---|
+| BenchCAD 2.1, con herramientas | 65.3% | 91.4% |
+| BenchCAD 2.1, sin herramientas | 49.0% | 89.5% |
+| RoboDojo (simulación) | 39.4% | 82.2% |
+| ERQA | 80.5% | 89.3% |
+| Chartography, con herramientas | 89.0% | 92.0% |
+
+Todas son corridas de Anthropic en Max. RoboDojo usa un arnés propio y la tarjeta advierte que no es comparable con otras publicaciones. Chartography con herramientas sube solo 3 puntos; sin herramientas sube de 64.4% a 77.8%.
+
+El anuncio apunta en la misma dirección: en un rompecabezas con computer use, Opus 5.6 terminó cinco de cinco corridas en 13 a 17 minutos y Opus 5.5 no terminó ninguna. Es una demostración del laboratorio, no una métrica.
+
+## Hallazgo 3: lo que no mejora
+
+- **ProgramBench:** 78.6% frente a 91.2% de Opus 5.5. El 5.6 se quedó sin contexto antes de entregar en el 52% de las tareas, contra el 39% del 5.5. Cuando el arnés mostró los tokens restantes tras cada paso, subió a 95.4% frente a 91.1%.
+- **GDPval-AA v2.1 (Artificial Analysis):** 1766 de Elo frente a 1866.
+- **AA-Briefcase v1.1 (Artificial Analysis):** 1758 frente a 1789.
+- **PhysicianBench:** 11.0 puntos por debajo de Opus 5.5, con diferencia estadísticamente significativa. La tarjeta lo atribuye sobre todo a que el modelo recomienda o difiere órdenes en vez de colocarlas.
+- **Legal Agent Benchmark 2.0 (Harvey):** el Elo sube de 2031 a 2219, y el costo por prueba sube de $24.05 a $53.46.
+
+La tarjeta resume esto con una línea propia: ambos modelos regresaron en algunas evaluaciones de trabajo profesional y tareas clínicas. Y señala la cautela excesiva como el problema de alineación más notable de Opus 5.6: a veces retrasa, reduce o rechaza trabajo seguro sin avisar.
+
+Mi lectura: el modelo mejora donde el éxito se verifica con una prueba o un render, y pierde terreno donde el juicio profesional decide. Si tu carga se parece a GDPval o a un flujo clínico, mide antes de migrar.
+
+## Decisión 1: tratar el esfuerzo como la palanca de costo
+
+Con el precio por token igual, el costo lo fija cuántos tokens de salida gasta el modelo. El pensamiento está siempre activo y se factura como salida.
+
+Artificial Analysis midió el índice de inteligencia v5.1 en 65 con esfuerzo Max y en 62 con Xhigh, usando cerca de 66% menos tokens de salida. Opus 5.5 marcó 55. En GDPval-AA, Xhigh baja de 1766 a 1717 con cerca de 68% menos tokens. En FrontierCode, Max costó $12.68 por tarea y Xhigh $3.12, sin una puntuación mayor en Max.
+
+Hay dos advertencias. La [documentación](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6) dice que un mismo nivel de esfuerzo no equivale a la misma cantidad de pensamiento en 5.5 y 5.6, así que tu configuración vieja no se traduce uno a uno. Y el 5.6 puede leer más fuentes que el 5.5, a veces más de lo que la tarea necesita.
+
+Escribí un envoltorio mínimo. Mide el costo y reintenta en 5.5 si un clasificador rechaza la petición. Lo probé con un cliente simulado, no contra la API real.
+
+```python title="llamar_opus.py" showLineNumbers
+from dataclasses import dataclass
+
+import anthropic
+
+PRINCIPAL = "claude-opus-5-6"
+RESPALDO = "claude-opus-5-5"
+TARIFA = {PRINCIPAL: (4.0, 20.0), RESPALDO: (4.0, 20.0)}  # USD por millón de tokens
+
+client = anthropic.Anthropic()
+
+
+@dataclass(frozen=True)
+class Respuesta:
+    texto: str
+    modelo: str
+    usd: float
+
+
+def preguntar(mensajes: list[dict], esfuerzo: str = "medium", max_tokens: int = 16_000) -> Respuesta:
+    """Opus 5.6 primero; si un clasificador rechaza la petición, reintenta en 5.5."""
+    for modelo in (PRINCIPAL, RESPALDO):
+        r = client.messages.create(
+            model=modelo,
+            max_tokens=max_tokens,
+            output_config={"effort": esfuerzo},
+            messages=mensajes,
+        )
+        if r.stop_reason == "refusal":
+            continue
+        if r.stop_reason == "max_tokens":
+            raise RuntimeError("max_tokens agotado: el pensamiento también cuenta")
+        entrada, salida = TARIFA[modelo]
+        usd = (r.usage.input_tokens * entrada + r.usage.output_tokens * salida) / 1_000_000
+        texto = "".join(b.text for b in r.content if b.type == "text")
+        return Respuesta(texto, modelo, usd)
+    raise RuntimeError("Rechazada por Opus 5.6 y por Opus 5.5")
+
+
+def usd_por_tarea_aceptada(corridas: list[tuple[Respuesta, bool]]) -> float:
+    gasto = sum(r.usd for r, _ in corridas)
+    aceptadas = sum(1 for _, ok in corridas if ok)
+    return gasto / aceptadas if aceptadas else float("inf")
+```
+
+Dos detalles del código vienen de la guía de migración. Los bloques de `thinking` pueden abrir cualquier respuesta, así que leo los bloques por tipo y no por posición. Y `max_tokens` incluye el pensamiento, así que un límite viejo puede quedarse corto.
+
+La métrica que importa es el costo por tarea aceptada, con tus propias tareas y tres niveles de esfuerzo. Los precios de lista no la calculan por ti.
+
+## Decisión 2: revisar qué rompe antes de cambiar el ID
+
+Según [la ficha de novedades](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6), estos cambios afectan a código que ya corre en 5.5:
+
+- **Retención de datos.** El 5.6 exige 30 días de retención, salvo organizaciones elegibles para retención cero. Sin ella, la API responde 400. Opus 5.5 no tiene ese requisito.
+- **Historial de solo añadir.** Si reenvías bloques de pensamiento y editaste turnos anteriores, la petición falla con un 400 "bound to a different conversation". Un cambio en la lista de herramientas de un servidor MCP también la rompe.
+- **Salidas estructuradas.** Pueden terminar con la razón de parada `schema_enforcement_failed`. Revisa `stop_reason` antes de parsear JSON.
+- **Resúmenes de pensamiento.** El 5.6 devuelve cada resumen al terminar el razonamiento. Si tu cliente transmite en streaming y tiene un timeout por inactividad, reinícialo con cualquier evento.
+- **Otros modelos y otras cuentas.** Los bloques de pensamiento del 5.6 no viajan a otros modelos ni a otra cuenta.
+- **Sin Priority Tier.** Si tienes un compromiso de capacidad, planifícalo aparte.
+
+El modo rápido cuesta $8 de entrada y $40 de salida y corre hasta 2.5 veces más rápido. Hoy está disponible en Google Cloud (gestionado por Anthropic) y el anuncio lo da como "próximamente" en la plataforma nativa. Pedirlo donde no existe devuelve un error.
+
+Si vienes de Opus 4.6 o anterior, hay un costo extra. El tokenizador actual, que llegó con Opus 4.7, produce cerca de 30% más tokens para el mismo texto, y la guía de migración llega a hablar de hasta 35%.
+
+## Decisión 3: registrar qué modelo respondió
+
+Cuando un clasificador bloquea una petición, otro modelo puede responderla. Según la tarjeta, Opus 5.6 cae a Opus 4.8 por temas de ciberseguridad, a Opus 5 por biología y a Opus 5.5 por investigación de preentrenamiento de modelos de lenguaje. Para criptoanálisis, el anuncio habla de Opus 5.5, pero en una prueba de la propia tarjeta el modelo de respaldo fue Opus 5.
+
+Anthropic estima que el clasificador de preentrenamiento afecta a menos del 0.1% de las sesiones. El de criptoanálisis es más amplio: bloquea investigación en criptografía, teoría de números, complejidad y algoritmos cuánticos, y a veces en áreas vecinas. En STEM Professor Bench marcó el 19% de los intentos y bajó la puntuación del 5.6 de 76.6% a 65.2%.
+
+En ciberseguridad, la tarjeta dice que los clasificadores bloquean hoy la mayor parte del trabajo defensivo. Se desbloquea con el Cyber Verification Program. Si tu agente hace revisión de vulnerabilidades, pruébalo con ese bloqueo activo.
+
+Hay un riesgo de seguridad que la tarjeta menciona de forma directa. Con los fallbacks automáticos activos, un atacante puede provocar a propósito el clasificador de ciberseguridad para que la petición pase a un modelo anterior, que puede ser más vulnerable a inyección de prompts. Si construyes agentes con herramientas amplias, registra el modelo que respondió cada turno. El post sobre [construir software seguro con LLMs](/es/blog/construir-software-seguro-con-llms-el-frontier-de-agosto-2026) cubre el resto del terreno.
+
+## Lo que no resuelve
+
+Este post no replica nada. Cada cifra es de Anthropic, aunque algunas las ejecutaron terceros, y casi todas son de esfuerzo máximo con el arnés que eligió el laboratorio.
+
+Hay contaminación declarada. En Terminal-Bench 4.1, la tarjeta halló soluciones completas de 12 de las 66 tareas en los datos de entrenamiento, y estima un efecto de alrededor de 1 punto. En OSWorld 2.1, al menos 22 de 82 tareas se habían filtrado, y sin ellas el puntaje parcial baja unos 2 puntos.
+
+La tarjeta compara el 5.6 con Opus 5.5 y Fable 5.2. Frente a Opus 4.x y Opus 5 solo tengo precio y especificaciones, no benchmarks en el mismo arnés.
+
+## Cuándo aplicarlo
+
+- **Migra desde 5.5** si tu carga es código agéntico largo, computer use, visión o diseño técnico. El precio es el mismo y las mejoras de esas filas son las más grandes.
+- **Quédate en 5.5** si tu carga es conocimiento profesional o flujos clínicos, si tu organización usa retención cero heredada sin elegibilidad, o si dependes de salida de 300K en Batch.
+- **Evalúa Sonnet 5.6** si tu presupuesto manda. La tarjeta lo describe como parecido a Opus 5.5 en capacidad general, a la mitad del precio por token.
+
+Para el contexto de la línea anterior, lee [Claude Opus 4.8 y el puente hacia Mythos](/es/blog/claude-opus-48-el-puente-hacia-mythos-y-el-futuro-del-agentic-coding). Para decidir qué modelo atiende cada turno, mira [el ruteo por turno entre modelos](/es/blog/ruteo-por-turno-entre-modelos-lo-que-ensena-copilot-fusion).
+
+## Qué te llevas
+
+Opus 5.6 trae mejoras grandes en código agéntico, visión y CAD, al mismo precio de lista que 5.5. También trae regresiones en trabajo profesional y clínico, un costo por tarea que depende del esfuerzo, y una lista de cambios que rompen peticiones.
+
+Tres acciones para esta semana. Corre tus 30 tareas más representativas en Opus 5.5 y 5.6 con tres niveles de esfuerzo y calcula el costo por tarea aceptada. Revisa la retención de datos y el historial de solo añadir antes de cambiar el ID. Y registra qué modelo respondió cada turno.
+
+¿Ya lo probaste en tus cargas? Cuéntame en los comentarios qué viste.
