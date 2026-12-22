@@ -1,0 +1,189 @@
+---
+title: "Parches en horas: agentes ofensivos cobran la deuda técnica"
+description: "GPT-6 Cyber adaptó un exploit de NGINX en vivo y ARTEX ataca sistemas olvidados. Cómo priorizar parches por explotabilidad y exposición, con código en Go."
+keyPoints:
+  - "OpenAI mostró un modelo que ajusta un exploit de NGINX contra el servidor vivo y llegó a ejecución de código en cada prueba donde un exploit fijo se detuvo."
+  - "El FBI advierte que ARTEX y sus forks atacan portales de socios, integraciones y sistemas heredados; un ataque llegó 24 horas después del parche."
+  - "Priorizo parches con una fórmula simple: confiabilidad del exploit por sistemas expuestos por importancia, y quito de internet todo lo que no necesita estar ahí."
+date: "2026-12-24"
+tags: ["seguridad", "agentes-ia", "deuda-tecnica", "infraestructura"]
+pillar: "seguridad"
+type: "radar"
+lang: "es"
+draft: false
+featured: false
+coverImage: "/og-images/parches-en-horas-agentes-ofensivos-cobran-la-deuda-tecnica.jpg"
+coverImageAlt: "Composición geométrica sobre fondo carbón: rectángulos azules y grises superpuestos y un círculo naranja."
+resources:
+  - label: "Dynamic Weird Machine Programming — OpenAI"
+    url: "https://openai.com/index/dynamic-weird-machine-programming"
+  - label: "AI Attack Tools are Making Margin Calls on Tech Debt — Krebs on Security"
+    url: "https://krebsonsecurity.com/2026/12/ai-attack-tools-are-making-margin-calls-on-tech-debt/"
+---
+
+Microsoft publicó un parche y el ataque llegó **24 horas después**. Al día siguiente de la actualización, Censys contó cerca de 1.5 millones de servidores de Microsoft expuestos a internet, y solo un porcentaje bajo de un dígito mostraba la versión corregida. Brian Krebs recogió el dato el 15 de diciembre en [su artículo sobre ARTEX](https://krebsonsecurity.com/2026/12/ai-attack-tools-are-making-margin-calls-on-tech-debt/), la herramienta de pentesting autónomo que el FBI vincula con una ola de intrusiones.
+
+El mismo día, OpenAI publicó [Dynamic Weird Machine Programming](https://openai.com/index/dynamic-weird-machine-programming): GPT-6 Cyber tomó un bug de NGINX y armó el exploit contra el servidor vivo, ajustándolo con lo que leía de la memoria. Un exploit fijo se detuvo en cada corrida. El modelo llegó a ejecución de código en todas.
+
+Mantengo servidores para mis proyectos personales, y mi calendario de parches asumía semanas de margen. Estas dos lecturas lo rompen. Esto es lo que cambio.
+
+## Qué mostró OpenAI
+
+La empresa japonesa Ikotas Labs encontró con Codex una corrupción de heap en el soporte HTTP/2 de NGINX, registrada como CVE-2026-123007. OpenAI la conectó con el equipo de seguridad de F5, que publicó la corrección en **NGINX Open Source 1.31.9 y 1.30.7**.
+
+Luego probaron qué tan difícil era explotarla. Dieron a GPT-6 Cyber una primitiva de lectura de memoria y una copia local del código de NGINX. El servidor de prueba corría Rocky Linux bajo carga, y el modelo no sabía el sistema operativo de antemano. Según el post:
+
+- El modelo eligió qué inspeccionar, interpretó lo que leía y decidió el siguiente paso.
+- Identificó sus propios objetos en el heap del proceso vivo.
+- Detectó en tiempo de ejecución si el procesador soportaba AVX-512 y ajustó el camino.
+- Un exploit escrito a mano se detuvo en un byte inesperado en todas las corridas observadas.
+
+OpenAI llama a esto *dynamic weird machine programming*: el exploit se sigue adaptando mientras corre, así que nunca existe una versión final. Portar un exploit entre versiones y plataformas solía costar semanas de trabajo experto. Aquí lo hace el modelo contra cada objetivo.
+
+## Qué advierte el FBI
+
+ARTEX apareció en GitHub en julio de 2026. Su autor lo retiró en octubre, pero ya tenía varias docenas de forks. Krebs resume la advertencia del FBI así: la herramienta destaca en encontrar sistemas periféricos que reciben menos atención que la aplicación principal.
+
+La lista del FBI es concreta:
+
+| Objetivo | Por qué cae |
+|---|---|
+| Portales de socios y proveedores | Se construyeron una vez y nadie los mantiene |
+| Backends móviles y apps de empleados | Autenticación más débil que la app principal |
+| Sistemas de soporte de ventas | Credenciales compartidas y permisos amplios |
+| Servicios heredados | Versiones sin parche y suposiciones viejas |
+| Integraciones de terceros | Llaves de API con alcance excesivo |
+
+El atacante describe un objetivo en lenguaje natural y varios agentes prueban el blanco, sus proveedores y sus socios. Encadenan configuraciones erróneas, vulnerabilidades conocidas y credenciales expuestas. Las cifras que cita Krebs vienen de empresas de seguridad: Infrawatch reportó web shells en 81 servidores del gobierno de EE. UU. en menos de 13 horas, y Huntress vio un agente ejecutar más de 270 comandos en menos de una hora.
+
+## Hallazgo 1: la ventana entre parche y ataque se cerró
+
+Las dos noticias apuntan a lo mismo. El costo de convertir un aviso de seguridad en un ataque funcional cayó, y el costo de encontrar sistemas olvidados también. Un ciclo mensual de parches deja semanas abiertas.
+
+OpenAI lo dice en su post: quiere que los defensores parchen antes de que estas capacidades estén disponibles de forma amplia. ARTEX muestra que una parte ya lo está.
+
+Hunt Intelligence agrega un dato que conecta con la deuda técnica: varias de las intrusiones más graves golpearon a empresas recién adquiridas o que habían absorbido la infraestructura de otra. Los sistemas heredados de una fusión rara vez tienen dueño claro. Sin dueño, nadie los parcha ni los apaga.
+
+Para un equipo chico la lectura es la misma. Cada servicio expuesto necesita un responsable con nombre y una fecha de revisión. Lo que no tiene responsable acumula meses de avisos sin atender.
+
+## Decisión 1: priorizar por explotabilidad real
+
+La fórmula de OpenAI es aproximada y me sirve: **impacto ≈ confiabilidad del exploit × sistemas expuestos × importancia del sistema**. CVSS mide severidad teórica. Esta fórmula pregunta qué tan probable es que te pase a ti.
+
+La convertí en un script en Go que lee mi inventario y una lista de avisos, y ordena el trabajo:
+
+```go title="patchqueue/main.go"
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"sort"
+)
+
+type Advisory struct {
+	ID          string  `json:"id"`
+	Package     string  `json:"package"`
+	FixedIn     string  `json:"fixedIn"`
+	Reliability float64 `json:"reliability"` // 0-1: public exploit, AI-assisted PoC, theoretical
+}
+
+type Host struct {
+	Name       string            `json:"name"`
+	Internet   bool              `json:"internet"`
+	Importance float64           `json:"importance"` // 1 = toy, 5 = holds secrets or customer data
+	Packages   map[string]string `json:"packages"`   // package -> installed version
+}
+
+type Task struct {
+	Advisory string
+	Hosts    []string
+	Score    float64
+}
+
+func exposure(h Host) float64 {
+	if h.Internet {
+		return 1.0
+	}
+	return 0.2 // reachable only after a first foothold
+}
+
+func buildQueue(advs []Advisory, hosts []Host, vulnerable func(installed, fixed string) bool) []Task {
+	var queue []Task
+	for _, a := range advs {
+		t := Task{Advisory: a.ID}
+		for _, h := range hosts {
+			v, ok := h.Packages[a.Package]
+			if !ok || !vulnerable(v, a.FixedIn) {
+				continue
+			}
+			t.Hosts = append(t.Hosts, h.Name)
+			t.Score += a.Reliability * exposure(h) * h.Importance
+		}
+		if len(t.Hosts) > 0 {
+			queue = append(queue, t)
+		}
+	}
+	sort.Slice(queue, func(i, j int) bool { return queue[i].Score > queue[j].Score })
+	return queue
+}
+
+func load[T any](path string) T {
+	var v T
+	data, err := os.ReadFile(path)
+	if err != nil {
+		panic(err)
+	}
+	if err := json.Unmarshal(data, &v); err != nil {
+		panic(err)
+	}
+	return v
+}
+
+func main() {
+	advs := load[[]Advisory](os.Args[1])
+	hosts := load[[]Host](os.Args[2])
+	for _, t := range buildQueue(advs, hosts, versionLess) {
+		fmt.Printf("%6.2f  %-18s %v\n", t.Score, t.Advisory, t.Hosts)
+	}
+}
+```
+
+`versionLess` compara versiones semánticas; uso `golang.org/x/mod/semver` con un prefijo `v`. La parte importante es `Reliability`. Le doy 1.0 a todo aviso con exploit público o con una prueba de concepto generada con IA, como el de NGINX. Antes reservaba ese valor para exploits vistos en ataques reales. Hoy esa distinción llega tarde.
+
+## Decisión 2: sacar de internet lo que no necesita estar ahí
+
+El memo de la Casa Blanca sobre IA que cita Krebs lo dice en una línea: quitar toda exposición a internet que no sea operacionalmente necesaria. Es el control más barato de la lista y el que más reduce el puntaje del script, porque `exposure` baja de 1.0 a 0.2.
+
+En proyectos personales, los sospechosos de siempre son tres: un panel de administración, una base de datos de pruebas y un webhook de un experimento abandonado. Los dos primeros van detrás de una VPN o de un túnel con identidad, y el tercero se apaga. Un sistema que nadie recuerda es justo lo que ARTEX encuentra.
+
+Si usas agentes de código con acceso a tu infraestructura, el mismo criterio aplica a ellos. Revisé este tema con detalle en [los controles de seguridad para agentes con acceso al sistema](/es/blog/guia-openclaw-2026-controles-seguridad).
+
+## Decisión 3: detectar comportamiento, además de firmas
+
+Un exploit que se adapta al objetivo cambia de forma en cada corrida, así que una firma fija sirve poco. Huntress recomienda vigilar picos de actividad por cuenta, herramientas de seguridad desactivadas y tráfico de salida inusual. Un agente ofensivo trabaja a velocidad de máquina, y eso se nota.
+
+Una regla simple para empezar: alertar con más de 50 comandos o 100 peticiones autenticadas por la misma identidad en 10 minutos. Un humano rara vez llega ahí. El caso de Huntress, 82 comandos en un intervalo de 10 minutos, la dispararía.
+
+## Para qué te sirve esta semana
+
+Si corres NGINX con HTTP/2, actualiza a 1.31.9 o 1.30.7. Después arma el inventario: qué hosts tienes, cuáles ven internet, qué versiones corren. Sin inventario, la fórmula no tiene datos.
+
+La deuda técnica que describí en [deuda técnica en la era de la IA](/es/blog/deuda-tecnica-en-la-era-de-la-ia-mitos-y-realidades) tenía un costo de mantenimiento. Ahora también tiene un costo de exposición, y los atacantes lo cobran con agentes.
+
+## Lo que no resuelve
+
+- **Parches que rompen.** Parchar en horas exige pruebas automatizadas y despliegues reversibles. Sin eso, la prisa trae caídas.
+- **Software sin parche.** Un sistema heredado sin soporte no tiene versión corregida. Para esos queda aislar, poner un proxy delante o migrar. OpenAI recomienda mover el código heredado riesgoso a lenguajes con seguridad de memoria, una inversión de largo plazo.
+- **Cifras de terceros.** Los números de ARTEX vienen de empresas de seguridad citadas por Krebs. No pude verificarlos con fuentes primarias.
+
+## Cuándo aplicarlo
+
+- Tienes más de un puñado de servicios expuestos a internet.
+- Tu ciclo de parches se mide en semanas.
+- Heredaste sistemas de otro equipo, de una adquisición o de un proyecto viejo.
+
+## Qué te llevas
+
+Esta semana: actualiza NGINX si usas HTTP/2, haz una lista de todo lo que ve internet y apaga lo que nadie necesita. Ordena tus parches por confiabilidad del exploit, exposición e importancia. Agrega una alerta por ráfagas de actividad de una sola identidad. Es el mismo frente que cubrí con [archivos de configuración de agentes como vector de ataque](/es/blog/archivos-de-configuracion-de-agentes-el-vector-de-ai-hulud-en-345-repos): los agentes ya están en los dos lados.
