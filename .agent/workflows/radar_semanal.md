@@ -83,8 +83,10 @@ npm run cover:new -- <slug> "<concepto visual en inglés>"
 ```
 
 Agrega `coverImage: "/og-images/<slug>.jpg"` y `coverImageAlt` (español, qué
-se ve). Si falta `GEMINI_API_KEY`, el script deja una portada geométrica
-provisional sin texto; dilo en el PR para que el autor la reemplace.
+se ve). Si `cover:new` sale con código 2 (falta `GEMINI_API_KEY` o Gemini
+falló, p. ej. 429 por cuota), dejó una portada geométrica provisional sin
+texto: no reintentes en bucle, descríbela en `coverImageAlt` y dilo en el PR
+para que el autor la reemplace.
 
 ## 6. Validar
 

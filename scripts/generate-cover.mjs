@@ -9,6 +9,10 @@
  * Without GEMINI_API_KEY (or if the API fails) it renders a provisional
  * text-free geometric cover in the brand palette, seeded by the slug, so the
  * post still ships with an image. Re-run with the key to replace it.
+ *
+ * Exit codes: 0 = Gemini cover saved; 1 = usage error; 2 = provisional cover
+ * saved (no key, API error such as 429, or no image). Callers that chain with
+ * `&&` stop on 2 on purpose: a provisional cover still has to be replaced.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -36,6 +40,8 @@ try {
 const outDir = path.join(process.cwd(), "public", "og-images");
 fs.mkdirSync(outDir, { recursive: true });
 const outFile = path.join(outDir, `${slug}.jpg`);
+
+const EXIT_PROVISIONAL = 2;
 
 /** Deterministic PRNG seeded from the slug. */
 function seeded(text) {
@@ -67,7 +73,7 @@ ${blocks}
     await sharp(Buffer.from(svg)).jpeg({ quality: 85 }).toFile(outFile);
     console.warn(`[cover] ${reason} — saved a provisional geometric cover. Re-run with GEMINI_API_KEY to replace it.`);
     console.log(`coverImage: "/og-images/${slug}.jpg"`);
-    process.exit(0);
+    process.exit(EXIT_PROVISIONAL);
 }
 
 const apiKey = process.env.GEMINI_API_KEY;
