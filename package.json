@@ -22,7 +22,8 @@
     "radar:score": "node scripts/radar-score.mjs",
     "cover:new": "node scripts/generate-cover.mjs",
     "check:style": "node scripts/check-style.mjs",
-    "test:radar": "node scripts/radar-score.test.mjs"
+    "test:radar": "node scripts/radar-score.test.mjs",
+    "test:cover": "node scripts/generate-cover.test.mjs"
   },
   "lint-staged": {
     "*.{ts,tsx}": [

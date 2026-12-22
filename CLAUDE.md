@@ -32,7 +32,7 @@ npm run post:new -- --type bitacora|radar "Post Title" [es|en]
 npm run seo:audit [es|en]
 npm run newsletter:draft -- <slug> [es|en]   # Resend broadcast DRAFT, never sends
 npm run radar:score -- candidates.json --out docs/radar/<week>.md   # weekly ranking
-npm run cover:new -- <slug> "<visual concept>"   # Gemini cover, needs GEMINI_API_KEY
+npm run cover:new -- <slug> "<visual concept>"   # Gemini cover; exit 2 = provisional cover (no key or API error)
 npm run check:style   # fails on "no es X, es Y" in changed posts
 ```
 
