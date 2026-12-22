@@ -1,0 +1,166 @@
+---
+title: "Verificación formal con agentes: qué prueba y qué no"
+description: "Agentes escribieron 4 millones de líneas de Lean sobre libsignal y un parser verificado tuvo 3 bugs. Dónde poner la revisión cuando la prueba la escribe una IA."
+keyPoints:
+  - "AlphaProof Code verificó propiedades de seguridad del código máquina de libsignal con unos 4 millones de líneas de Lean escritas por agentes y 15,000 de especificación."
+  - "Tres bugs en el parser verificado de Rattle muestran el límite: la prueba garantiza que el código cumple la especificación, y la especificación puede estar mal."
+  - "Cuando un agente escribe la prueba, mi revisión se muda a la especificación, y la ataco con ejemplos generados desde la intención original."
+date: "2026-12-26"
+tags: ["agentes-ia", "seguridad", "ingenieria-software", "evals"]
+pillar: "construir-con-ia"
+type: "radar"
+lang: "es"
+draft: false
+featured: false
+coverImage: "/og-images/verificacion-formal-con-agentes-que-prueba-y-que-no.jpg"
+coverImageAlt: "Composición geométrica sobre fondo carbón: rectángulos azules y grises superpuestos y un círculo naranja."
+resources:
+  - label: "Formally Verifying Signal's Security at the Machine-Code Level — arXiv:2612.26424"
+    url: "https://arxiv.org/abs/2612.26424"
+  - label: "Bugs in a verified parser — modulovalue"
+    url: "https://modulovalue.com/blog/bugs-in-a-verified-parser/"
+---
+
+Unos **4.0 millones de líneas de pruebas en Lean**, escritas por agentes, respaldan propiedades de seguridad del código máquina compilado de libsignal, la implementación de referencia del protocolo de Signal. La especificación que revisaron los humanos mide unas **15,000 líneas**. El paper, [Formally Verifying Signal's Security at the Machine-Code Level](https://arxiv.org/abs/2612.26424), salió el 16 de diciembre con el código bajo la organización de Google DeepMind.
+
+Tres días después, un ingeniero publicó [tres bugs en un parser formalmente verificado](https://modulovalue.com/blog/bugs-in-a-verified-parser/): el de Rattle, un lenguaje experimental que Anthropic liberó como vista previa de investigación el 18 de diciembre. Las pruebas estaban bien. La especificación rechazaba programas que sus autores querían aceptar.
+
+Las dos noticias juntas dibujan el trabajo que viene. Los agentes ya escriben pruebas formales a escala industrial. El humano revisa lo que la prueba asume.
+
+## Qué hizo AlphaProof Code
+
+AlphaProof Code es un marco de trabajo donde humanos y agentes escriben especificaciones matemáticas en Lean, y agentes autónomos escriben las pruebas que Lean verifica. Según el resumen del paper:
+
+| Pieza | Tamaño | Quién la escribe |
+|---|---|---|
+| Pruebas en Lean | ~4.0 millones de líneas | Agentes autónomos |
+| Especificación de Signal | ~15,000 líneas | Humanos y agentes, revisada por humanos |
+| Semántica de código máquina Arm | ~15,000 líneas, reutilizable | Parte del marco |
+
+Los autores dicen que son las primeras pruebas de seguridad sobre el código compilado, sin modificar, de una implementación criptográfica de uso masivo. Verificar el binario importa: el compilador queda dentro de lo verificado y deja de ser un supuesto.
+
+La proporción es lo que más me interesa. Por cada línea de especificación hay unas 266 de prueba. Ningún equipo humano revisa 4 millones de líneas de Lean. Tampoco hace falta: Lean las verifica de forma mecánica. Lo que sí necesita ojos humanos son las 15,000.
+
+## Qué falló en Rattle
+
+El parser de Rattle tiene una prueba de que coincide con su especificación, una gramática escrita como programa ejecutable. El autor del post encontró tres programas válidos que el parser rechaza:
+
+1. **Una anotación antes de un literal.** Rattle acepta anotaciones tipo `#[allow(...)]` antes de un brazo de `match`. Si el brazo empieza con un literal de texto o carácter, como `'a' => 1`, la gramática lo rechaza. Con un número, `1 => 1`, pasa.
+2. **Un trait llamado `spec`.** Palabras como `spec` o `always` abren cláusulas de contrato, y en otros lugares son nombres comunes. Después de una lista de bounds, la gramática se detiene ante `spec {`, incluso donde ninguna cláusula puede aparecer.
+3. **Un `for` con dos significados.** `for` abre un bound de rango superior (`for<'a> Fn(...)`) y también una cláusula por plataforma (`for "x86-64-v3" { .. }`). Tras los bounds, la gramática lee cualquier `for` como bound. Revisar si sigue un `<` habría bastado.
+
+Un usuario de Hacker News compiló Rattle y reprodujo los tres. El parser hace exactamente lo que la especificación dice. La especificación tiene el error.
+
+## Hallazgo 1: la revisión se muda a la especificación
+
+Este patrón ya lo conocía con pruebas unitarias generadas por agentes. Si el agente escribe el código y las pruebas desde la misma lectura equivocada del requisito, todo pasa en verde y el sistema hace otra cosa. La verificación formal lleva esto al extremo: la prueba es perfecta y el riesgo entero queda en la especificación.
+
+Eso cambia dónde invierto la atención de revisión. Cuando un agente me entrega código verificado, leo tres cosas, en este orden:
+
+1. La especificación, línea por línea, contra el requisito original.
+2. Los supuestos: qué entradas, qué entorno, qué partes quedaron fuera de lo verificado.
+3. Los casos límite donde el lenguaje del requisito es ambiguo.
+
+La prueba la reviso por muestreo, o ni eso, si el verificador es confiable.
+
+## Hallazgo 2: los bugs de especificación tienen forma conocida
+
+Los tres bugs de Rattle comparten una causa: **palabras con dos significados según el contexto** y una gramática que mira un token adelante sin considerar dónde está. Es un error clásico de gramáticas escritas a mano. El autor reportó bugs del mismo tipo en el parser de Dart y en el parser de SQLite de drift.
+
+Eso lo vuelve atacable. Si sabes qué forma tienen los errores, puedes generar casos que los busquen.
+
+## Decisión 1: generar ejemplos desde la intención
+
+La especificación de Rattle dice qué acepta el parser. La intención de sus autores, en cambio, aparece en otras fuentes: la documentación del lenguaje, los ejemplos y la regla general "las palabras de contrato son nombres válidos fuera de un contrato". Esa regla se puede convertir en pruebas.
+
+Este generador toma las palabras contextuales y las pone en cada posición donde debería caber un identificador. Después pide al parser verificado que acepte cada programa:
+
+```python title="contextual_keywords_test.py"
+import itertools
+import subprocess
+from pathlib import Path
+
+import pytest
+
+CONTEXTUAL = ["always", "canceled", "panics_only_if", "spec", "total_if", "for"]
+RESERVED = {"for"}  # truly reserved words; skip them as identifiers
+
+# Each template marks an identifier slot with {name}. Written from the docs, not from the grammar.
+TEMPLATES = [
+    "trait {name} {{}}",
+    "trait Shown: {name} {{}}",
+    "trait Shown: {name} + Sized {{}}",
+    "fn {name}() {{}}",
+    "fn f({name}: u8) {{}}",
+    "struct S {{ {name}: u8 }}",
+    "fn f() {{ let {name} = 1; }}",
+]
+
+# Constructs that start with a keyword in one context and are plain syntax in another.
+FOLLOW_UPS = [
+    "fn f() -> impl Copy for \"x86-64-v3\" {{ }} {{ 1 }}",
+    "fn f(x: char) -> u8 {{ match x {{ #[allow(unused)] 'a' => 1, _ => 0 }} }}",
+]
+
+
+def cases() -> list[str]:
+    names = [w for w in CONTEXTUAL if w not in RESERVED]
+    programs = [t.format(name=n) for t, n in itertools.product(TEMPLATES, names)]
+    programs += [f.format() for f in FOLLOW_UPS]
+    return programs
+
+
+def parses(source: str, tmp: Path) -> bool:
+    path = tmp / "case.rt"
+    path.write_text(source)
+    result = subprocess.run(["rattle", "check", str(path)], capture_output=True)
+    return result.returncode == 0
+
+
+@pytest.mark.parametrize("source", cases())
+def test_intent_accepts(source: str, tmp_path: Path) -> None:
+    assert parses(source, tmp_path), f"rejected a program the docs say is valid:\n{source}"
+```
+
+El comando `rattle check` es ilustrativo; cambia la función `parses` por tu herramienta. Lo que importa es de dónde salen los casos: de la documentación y de las reglas que los autores escribieron en lenguaje natural. Si salieran de la gramática, heredarían sus errores.
+
+Con cinco palabras y siete plantillas salen 35 programas, más los dos de seguimiento. Los tres bugs de Rattle quedan cubiertos: el del trait `spec` por la plantilla `trait Shown: {name} {{}}`, y los otros dos por las líneas de seguimiento.
+
+## Decisión 2: dónde vale la pena verificar con agentes
+
+AlphaProof Code muestra que el costo de escribir pruebas cayó mucho cuando lo hace un agente. El costo de escribir y revisar la especificación sigue siendo humano. Por eso aplicaría la verificación formal donde la especificación es corta y el código es crítico:
+
+| Buen candidato | Por qué |
+|---|---|
+| Chequeos de autorización | Especificación corta ("solo el dueño o un admin"), error caro |
+| Cálculos de dinero y redondeo | Reglas precisas, fáciles de escribir como propiedades |
+| Parsers y serializadores | Entrada hostil; el ida y vuelta es una propiedad natural |
+| Máquinas de estado de un flujo de negocio | Transiciones finitas, invariantes claros |
+
+Una interfaz de usuario o un flujo con requisitos que cambian cada semana quedan fuera. La especificación envejecería más rápido que la prueba.
+
+En [cómo construir software seguro con LLMs](/es/blog/construir-software-seguro-con-llms-el-frontier-de-agosto-2026) describí capas de defensa para código generado. La verificación formal es la capa más fuerte, siempre que la especificación esté bien.
+
+## Para qué te sirve esta semana
+
+Si tus agentes de código ya escriben pruebas, revisa una muestra con esta pregunta: ¿la prueba sale del requisito o del código que el mismo agente escribió? Si sale del código, valida comportamiento existente y nada más.
+
+Si quieres probar verificación con agentes, elige una función pequeña y crítica de un proyecto personal: un chequeo de permisos, por ejemplo. Escribe la especificación tú, en un párrafo de lenguaje natural y luego como propiedades. Deja que el agente escriba la prueba. Mide cuánto tiempo pasaste en cada parte. Es la misma lógica de [leer trazas antes de confiar en un benchmark](/es/blog/benchmarks-de-ia-lee-las-trazas-antes-de-elegir-modelo): el número verde vale lo que vale lo que mide.
+
+## Lo que no resuelve
+
+- **Especificaciones largas.** 15,000 líneas de especificación siguen siendo mucho para revisar. El paper no detalla cómo se revisaron ni cuánto tiempo tomó.
+- **Lo que quedó fuera.** El resumen habla de "propiedades clave de seguridad" sin listarlas. Lo verificado tiene límites que solo el paper completo aclara.
+- **Acceso a las herramientas.** Rattle es una vista previa de investigación. AlphaProof Code publicó su código, y reproducir el trabajo exige experiencia en Lean que pocos equipos tienen.
+
+## Cuándo aplicarlo
+
+- Tienes una pieza crítica con reglas que caben en una página.
+- Un agente ya escribe código y pruebas para esa pieza.
+- Un error ahí cuesta dinero, datos o acceso.
+
+Para el resto, pruebas basadas en propiedades con casos generados desde la documentación dan buena parte del beneficio con menos costo.
+
+## Qué te llevas
+
+Esta semana: toma un componente con palabras o estados que cambian de significado según el contexto y escribe un generador de casos desde su documentación. Cuando un agente te entregue algo verificado, revisa primero la especificación y sus supuestos. La prueba la puede escribir una máquina; la intención la sigues escribiendo tú.

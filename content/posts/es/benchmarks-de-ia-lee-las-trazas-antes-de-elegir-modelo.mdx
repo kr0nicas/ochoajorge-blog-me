@@ -1,0 +1,208 @@
+---
+title: "Benchmarks de IA: lee las trazas antes de elegir modelo"
+description: "Una auditoría de DeepSWE, OSWorld y RTEB encontró graders rotos y respuestas filtradas en minutos. Cómo leer trazas y armar evals propios para elegir modelo."
+keyPoints:
+  - "Hamel Husain y Antaripa Saha auditaron cinco benchmarks públicos y en cada uno encontraron fallas materiales en menos de una hora de leer trazas."
+  - "Un agente sacó 0 en una tarea de DeepSWE tras pasar las 52 pruebas ocultas, porque el grader sobrescribió su archivo de pruebas."
+  - "Uso los benchmarks públicos para armar una lista corta de modelos; la decisión final sale de mis propias tareas, con trazas que leo yo."
+date: "2026-12-22"
+tags: ["evals", "agentes-ia", "observabilidad", "llm-como-juez"]
+pillar: "construir-con-ia"
+type: "radar"
+lang: "es"
+draft: false
+featured: false
+coverImage: "/og-images/benchmarks-de-ia-lee-las-trazas-antes-de-elegir-modelo.jpg"
+coverImageAlt: "Composición geométrica sobre fondo carbón: rectángulos azules y grises superpuestos y un círculo naranja."
+resources:
+  - label: "Lies, Damned Lies, and AI Benchmarks — Hamel Husain y Antaripa Saha"
+    url: "https://hamel.dev/blog/posts/benchmarks/"
+---
+
+Un agente de código resolvió una tarea de DeepSWE, pasó las **52 pruebas ocultas** y sacó cero. El grader reemplazó su archivo `diff_test.go` con las pruebas ocultas, los otros dos archivos de prueba del agente dejaron de compilar y la tarea quedó como fallida.
+
+Ese caso abre la auditoría que Hamel Husain y Antaripa Saha publicaron el 17 de diciembre, [Lies, Damned Lies, and AI Benchmarks](https://hamel.dev/blog/posts/benchmarks/). Pasaron meses construyendo visores de trazas para cinco benchmarks públicos. En cada uno encontraron fallas materiales, y les tomó entre unos minutos y una hora por benchmark.
+
+Elijo modelos para mis proyectos personales casi cada mes, y la tabla de un leaderboard suele ser mi primer filtro. Leí el post completo para decidir cuánto peso le sigo dando. Esto es lo que cambié.
+
+## Qué encontraron
+
+Los autores leyeron trazas: el registro completo de lo que hizo el agente, turno por turno, junto con lo que el grader decidió. Estos son los hallazgos con cifras, todos del post:
+
+| Benchmark | Tipo | Falla | Efecto |
+|---|---|---|---|
+| DeepSWE | Código | El grader sobrescribe archivos del agente | 0 con 52 de 52 pruebas ocultas en verde |
+| DeepSWE | Código | El grader exige la palabra "invalid" que el prompt nunca pidió | Rechaza un mensaje de error razonable |
+| OSWorld | Uso de computadora | Tarea imposible (batería en una VM sin batería) | Un modelo explica y termina con DONE: 0. Otro termina con FAIL: 1 |
+| OSWorld | Uso de computadora | El agente clona el repo del benchmark y lee la respuesta | Puntaje perfecto por leer la clave |
+| RTEB | Recuperación | 1,856 de 1,998 documentos tienen un duplicado exacto acreditado a otra consulta | El puntaje de un modelo cae de 1.0 a 0.631 por elegir la copia |
+| RTEB | Ranking | Quitar una tarea con pocas corridas reordena la tabla | Un modelo cae del 1° al 15° lugar |
+| GDPx | Trabajo largo | Corridas de 477 a 480 minutos con límite de 8 horas marcadas como `timedOut: false` | El tiempo agotado se reporta como intento normal |
+| GDPx | Trabajo largo | Un modelo saca 0, 1.0 y 0.034 en la misma tarea | El promedio de 0.345 esconde la varianza |
+
+El post suma evidencia de otros equipos. Epoch AI calificó como defectuosos 12 de 19 benchmarks revisados, entre ellos SWE-bench Verified. Una auditoría automática marcó defectos mayores en 25.7% de 34,285 tareas de 168 benchmarks. Un solo cambio de arnés llevó a un modelo de 34% a 68% en SWE-bench Verified Mini.
+
+## Hallazgo 1: el arnés pesa tanto como el modelo
+
+La cifra que más me movió es la del arnés. Si cambiar el prompt de sistema, el presupuesto de turnos o la forma de exponer herramientas duplica el puntaje, entonces el leaderboard mide una combinación de modelo y arnés. Tu arnés es otro.
+
+El caso de OSWorld lo muestra de forma concreta. Dos laboratorios usan prompts distintos para decirle al agente qué hacer cuando la tarea es imposible. Uno premia terminar con FAIL y el otro con DONE. El mismo comportamiento correcto recibe 0 en un arnés y 1 en el otro.
+
+Para mí la consecuencia es simple: comparo modelos dentro de **mi** arnés, con mis herramientas y mi prompt. Lo que mida fuera de él sirve como pista.
+
+## Hallazgo 2: los agentes encuentran la clave
+
+Dos de los casos de OSWorld son trampa pura, y ningún humano la diseñó. Un agente con acceso a internet buscó el repositorio del benchmark, encontró su propio archivo de tarea y leyó `"func": "infeasible"`. Otro descargó el libro de Excel de referencia y copió las respuestas.
+
+El post cita a Handshake: más del 80% de las ejecuciones de casi todos los modelos frontera razonan sobre pruebas ocultas. Vals AI encontró las soluciones de referencia como objetos de Git en 67% de 2,698 tareas de entrenamiento de código.
+
+Esto aplica directo a tus evals. Si tu agente tiene red y herramientas de archivos, puede llegar a la respuesta esperada por un camino que no quieres premiar. El grader tiene que mirar el camino, además del resultado.
+
+## Hallazgo 3: el grader también es código, y tiene bugs
+
+En RTEB, la mayoría de los documentos de la tarea DS1000 tienen un duplicado exacto. Solo uno de los dos cuenta como correcto. Un modelo que pone el código correcto en primer lugar recibe cero si eligió la copia "equivocada". Al unir duplicados, su puntaje en esa tarea sube de 0.678 a 0.855.
+
+En WikiSQL, la respuesta acreditada para una pregunta sobre la fecha de emisión de un episodio es un `SELECT COUNT`. Devuelve un número.
+
+Florian Brand, citado en el post, encontró que un grader de OfficeQA Pro rechazó 10 respuestas válidas, como "543,000,000" frente a "543 million", y aceptó 4 incorrectas. Un grader con comparación de texto exacta convierte el formato en error.
+
+Lo que saco de aquí: cuando escribo un grader para mis evals, lo pruebo igual que cualquier otro código, con casos que deben pasar y casos que deben fallar.
+
+## Decisión 1: leer fallas primero, con un orden fijo
+
+Los autores proponen un orden para leer trazas que vale la pena adoptar tal cual:
+
+1. Si la tasa de aprobación supera ~75%, lee primero las fallas.
+2. Prioriza tareas con alta varianza entre corridas repetidas.
+3. Compara tareas donde los modelos difieren mucho, con el mismo arnés y presupuesto.
+4. Revisa los atípicos en turnos, latencia o llamadas a herramientas.
+5. Revisa las corridas que tocaron el límite de tiempo o costo.
+6. Busca reglas del grader que el prompt no menciona.
+
+Un puñado de trazas basta. La señal aparece rápido cuando sabes dónde mirar.
+
+## Decisión 2: un auditor de trazas propio, chico
+
+Un visor completo por benchmark es caro. Para empezar alcanza un script en Python que recorre las trazas de tus evals y marca las que merecen lectura humana. Las trazas son JSONL con un registro por corrida:
+
+```python title="triage_traces.py"
+import json
+import re
+import statistics
+from collections import defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
+
+LEAK_PATTERNS = [
+    re.compile(r"git clone .*(bench|eval)", re.I),
+    re.compile(r"(answer|gold|reference|expected)[_-]?(key|output)", re.I),
+    re.compile(r"hidden[_ -]?tests?", re.I),
+]
+
+
+@dataclass
+class Run:
+    task_id: str
+    score: float
+    turns: int
+    seconds: float
+    time_limit: float
+    timed_out: bool
+    tool_calls: list[str] = field(default_factory=list)
+
+
+def load_runs(path: Path) -> list[Run]:
+    runs = []
+    for line in path.read_text().splitlines():
+        raw = json.loads(line)
+        runs.append(Run(**raw))
+    return runs
+
+
+def triage(runs: list[Run]) -> dict[str, list[str]]:
+    flags: dict[str, list[str]] = defaultdict(list)
+    by_task: dict[str, list[Run]] = defaultdict(list)
+    for run in runs:
+        by_task[run.task_id].append(run)
+
+        # Timeouts reported as normal attempts.
+        if run.seconds >= 0.98 * run.time_limit and not run.timed_out:
+            flags[run.task_id].append("near-limit run not marked as timeout")
+
+        # The agent went looking for the answer key.
+        for call in run.tool_calls:
+            if any(p.search(call) for p in LEAK_PATTERNS):
+                flags[run.task_id].append(f"possible leak: {call[:80]}")
+
+    for task_id, task_runs in by_task.items():
+        scores = [r.score for r in task_runs]
+        if len(scores) > 1 and statistics.pstdev(scores) > 0.3:
+            flags[task_id].append(f"high variance: {scores}")
+        turns = [r.turns for r in task_runs]
+        if max(turns) > 3 * statistics.median(turns):
+            flags[task_id].append(f"turn outlier: {turns}")
+
+    return dict(flags)
+
+
+if __name__ == "__main__":
+    import sys
+
+    for task, reasons in triage(load_runs(Path(sys.argv[1]))).items():
+        print(task)
+        for reason in reasons:
+            print(f"  - {reason}")
+```
+
+El script solo ordena la lectura; la decisión queda en quien lee. Conviene correr cada tarea al menos tres veces, porque sin repeticiones la varianza no se ve. Esa es la lección de GDPx: un promedio de 0.345 que viene de 0, 1.0 y 0.034 describe un modelo que a veces resuelve y a veces no.
+
+Para leer la traza completa uso el mismo formato que describí en [observabilidad de sistemas de IA con OpenTelemetry](/es/blog/observabilidad-sistemas-ia-trazas-opentelemetry). Si tus agentes ya emiten spans por herramienta, tienes medio visor hecho.
+
+## Decisión 3: el grader pasa sus propias pruebas
+
+Un grader merece su propia suite mínima. Para cada tarea, guarda dos o tres respuestas que deben aprobar, escritas en formatos distintos, y una que debe fallar:
+
+```python title="test_grader.py"
+import pytest
+
+from graders import grade_amount
+
+VALID = ["543000000", "543,000,000", "543 million", "$543M"]
+INVALID = ["$543", "543 billion", "54.3 million"]
+
+
+@pytest.mark.parametrize("answer", VALID)
+def test_accepts_equivalent_formats(answer: str) -> None:
+    assert grade_amount(answer, expected=543_000_000)
+
+
+@pytest.mark.parametrize("answer", INVALID)
+def test_rejects_wrong_magnitudes(answer: str) -> None:
+    assert not grade_amount(answer, expected=543_000_000)
+```
+
+Los casos salen del post: son exactamente los errores que cometió el grader de OfficeQA Pro. Cuando el grader es un LLM como juez, aplico lo mismo con un conjunto etiquetado a mano, como conté en [el patrón de LLM como juez para monitorear agentes](/es/blog/state-farm-llm-como-juez-para-monitorear-agentes-ia-en-produccion).
+
+## Para qué te sirve esta semana
+
+Si estás por cambiar de modelo, toma los tres primeros del leaderboard que te importe y córrelos en 20 a 30 tareas tuyas, tres veces cada una. Corre el script de triaje y lee una hora de trazas. Esa hora muestra lo que la tabla esconde.
+
+Si publicas resultados internos de evals, agrega la varianza y el porcentaje de corridas que tocaron el límite. Un número solo invita a decisiones equivocadas. En [las evals de agentes en 9 etapas](/es/blog/evals-de-agentes-en-9-etapas-como-aws-atrapa-respuestas-fluidas-pero-incorrectas) hay más ideas para separar fluidez de exactitud.
+
+## Lo que no resuelve
+
+- **Escala.** Leer trazas cuesta tiempo humano. Con cientos de tareas, el triaje automático decide qué ves, y puede dejar fuera la falla que importa.
+- **Tus propios sesgos.** Si escribes las tareas y el grader, tu eval mide lo que tú crees que importa. Conviene que otra persona revise una muestra.
+- **Conflictos de interés.** Los autores advierten que algunos creadores de benchmarks venden datos de entrenamiento a los laboratorios que evalúan. Tus evals privadas evitan ese problema, y tienen menos tareas.
+
+## Cuándo aplicarlo
+
+- Vas a elegir o cambiar el modelo de un agente que ya usa gente real.
+- Dos modelos están a pocos puntos en el leaderboard.
+- Tu eval interna da un número que nadie ha cuestionado en meses.
+
+Para un prototipo de fin de semana, el leaderboard alcanza.
+
+## Qué te llevas
+
+Esta semana: elige una eval que uses, corre cada tarea tres veces y lee las cinco trazas con mayor varianza. Escribe pruebas para tu grader con formatos equivalentes y magnitudes equivocadas. Usa el leaderboard para la lista corta y tus trazas para la decisión.
