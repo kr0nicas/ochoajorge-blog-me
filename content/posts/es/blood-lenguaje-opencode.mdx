@@ -1,0 +1,176 @@
+---
+title: "Blood, el lenguaje de los creadores de opencode: qué es y sus límites"
+description: "Blood es un lenguaje de sistemas de Anomaly, la empresa de opencode. Qué confirmé en fuentes oficiales, un ejemplo probado con su compilador y sus límites."
+keyPoints:
+  - "Blood es un lenguaje de sistemas de Anomaly, la empresa detrás de opencode. Su primer release público, 0.0.19, salió el 22 de diciembre de 2026."
+  - "Cada firma declara los servicios que usa y los fallos que puede lanzar, así que un test sustituye el disco o el reloj sin mocks. Lo probé con el compilador oficial."
+  - "Es pre-alpha: rompe compatibilidad entre versiones y su comprobador de ownership tiene huecos conocidos. Sirve para un experimento, no para producción."
+date: "2026-12-23"
+tags: ["blood", "opencode", "lenguajes-de-programacion", "agentes-ia"]
+pillar: "construir-con-ia"
+type: "radar"
+lang: "es"
+draft: true
+featured: false
+coverImage: "/og-images/blood-lenguaje-opencode.jpg"
+coverImageAlt: "Composición abstracta sobre fondo carbón con líneas verticales tenues: rectángulos redondeados en tonos de azul, gris y blanco, algunos translúcidos, y un círculo naranja a la izquierda."
+resources:
+  - label: "anomalyco/blood — repositorio y README"
+    url: "https://github.com/anomalyco/blood"
+  - label: "Blood 0.0.19, primer release público — GitHub"
+    url: "https://github.com/anomalyco/blood/releases/tag/v0.0.19"
+  - label: "Releases de Blood (0.0.21) — GitHub"
+    url: "https://github.com/anomalyco/blood/releases"
+  - label: "Blood, sitio oficial"
+    url: "https://blood-lang.org/"
+  - label: "Política de seguridad de Blood — GitHub"
+    url: "https://github.com/anomalyco/blood/blob/dev/.github/SECURITY.md"
+  - label: "blood-benchmarks — Anomaly"
+    url: "https://github.com/anomalyco/blood-benchmarks"
+  - label: "Kit Langton sobre por qué Blood, 22 dic 2026 — X"
+    url: "https://x.com/kitlangton/status/2135472602982600947"
+  - label: "dax sobre qué escribirá Anomaly en Blood, 22 dic 2026 — X"
+    url: "https://x.com/thdxr/status/2135473786283495887"
+---
+
+Dos días después de su primer release público, Blood ya listaba cambios que rompen la API. La versión 0.0.19 salió el 22 de diciembre de 2026 y la 0.0.21 el 23. Es un lenguaje de sistemas nuevo, y lo escribe el equipo que hace opencode.
+
+Escribo el 23 de diciembre de 2026. Mis fuentes son el repositorio, las notas de release, el sitio y la política de seguridad de Blood, más dos publicaciones de sus autores en X. Instalé la versión 0.0.21 con el instalador oficial y corrí un ejemplo propio. Las cifras de rendimiento son del equipo y no las reproduje.
+
+## Qué confirmé
+
+Blood vive en [anomalyco/blood](https://github.com/anomalyco/blood), con licencia MIT. Es un lenguaje de sistemas que compila a código nativo y a WebAssembly, según el [README](https://github.com/anomalyco/blood/blob/dev/README.md). Su compilador está escrito en el propio Blood.
+
+La relación con opencode pasa por la empresa. [opencode.ai](https://opencode.ai/) dice que el agente está construido en abierto por Anomaly. Blood vive en la misma organización de GitHub, `anomalyco`. El release 0.0.19 lo publicó Kit Langton, uno de los principales colaboradores de [opencode](https://github.com/anomalyco/opencode).
+
+| Dato | Fecha | Fuente |
+|---|---|---|
+| Kit Langton anuncia que hace un lenguaje llamado Blood | 7 nov 2026 | [X](https://x.com/kitlangton/status/2119137520529375499) |
+| Primer release público, 0.0.19 | 22 dic 2026 | [GitHub](https://github.com/anomalyco/blood/releases/tag/v0.0.19) |
+| Dax: todo lo que construye Anomaly se escribirá en Blood | 22 dic 2026 | [X](https://x.com/thdxr/status/2135473786283495887) |
+| Versión vigente al escribir, 0.0.21 | 23 dic 2026 | [GitHub](https://github.com/anomalyco/blood/releases) |
+
+<Callout type="warning" title="Hay otro Blood">
+  Existe un proyecto con el mismo nombre en [jkindrix/blood](https://github.com/jkindrix/blood). Su propio README lo describe como un proyecto de investigación de una sola persona, con efectos algebraicos y referencias generacionales. Es otro autor y otro repositorio. Este post habla solo del de Anomaly.
+</Callout>
+
+## Hallazgo 1: el compilador en Rust se atascó con agentes
+
+Kit Langton cuenta el porqué en [su publicación del 22 de diciembre](https://x.com/kitlangton/status/2135472602982600947). La primera versión del compilador estaba en Rust. Según él, tras un par de semanas el bucle de CI, compilación y pruebas se volvió "a nigh-impenetrable soup".
+
+La salida fue autoalojar el compilador: reescribirlo en Blood para ver si aceleraba el ciclo. Kit dice que, tras algo de incertidumbre, la rueda empezó a girar. También escribe que "new languages must exist for this new way of working".
+
+Dax, desde la misma empresa, [fue más rotundo](https://x.com/thdxr/status/2135473786283495887): "this isn't an experimental project we're throwing out there". Dice que CLIs, servicios, videojuegos, herramientas de medios y apps de UI multiplataforma se escribirán en Blood. Es una declaración de intención; la adopción real está por verse.
+
+Kit añade una frase que me sirve más que las demás: "it is challenging to decouple the effects of a new language from the general increase in model capabilities". El autor no puede separar cuánto aportó el lenguaje y cuánto los modelos mejores. Yo tampoco, así que trato la tesis como una hipótesis seria sin prueba cerrada.
+
+## Hallazgo 2: el diseño apunta a acortar el ciclo de verificación
+
+Un agente escribe mucho código y espera los chequeos. Cada segundo de espera son menos intentos. El README responde con tres piezas, todas descritas en la [documentación oficial](https://github.com/anomalyco/blood/blob/dev/README.md).
+
+- **Chequeo incremental.** `blood check` reutiliza resultados previos y `blood test` se salta los tests que no pueden haber cambiado. El README afirma que, en las 3.6 millones de líneas de Blood, revisar un cambio de una línea en una función del compilador tardó unos 0.2 segundos.
+- **Servicios declarados.** Cada función lista lo que usa (`needs`) y cómo puede fallar (`fails`). Un test sustituye el sistema de archivos o el reloj con `provide`, sin mocks.
+- **Pruebas de propiedades y verificación de modelos.** El test corre con entradas generadas y reduce los fallos a un ejemplo pequeño.
+
+En memoria hay dos diferencias con lo que usamos hoy. Blood no tiene recolector de basura. Y comprueba el ownership al compilar sin parámetros de lifetime: donde Rust pide `fn longer<'a>(x: &'a str, y: &'a str) -> &'a str`, [el sitio](https://blood-lang.org/) muestra `fn longer(x: str, y: str) -> view str`.
+
+Si ya diseñas con puertos y adaptadores, `needs` y `provide` te sonarán conocidos. Es la idea que cuento en [arquitectura hexagonal con agentes IA](/es/blog/arquitectura-hexagonal-agentes-ia-patrones-mcp), llevada a la firma de la función.
+
+## Decisión 1: probarlo con código propio
+
+Quise ver si la promesa de los tests sin mocks se sostiene. Escribí una función que registra una línea con marca de tiempo y otra que calcula cuántos intentos caben en un presupuesto de tiempo.
+
+```text
+namespace hello
+
+// Registra una línea con marca de tiempo en un archivo de bitácora.
+pub fn registrar(ruta: str, mensaje: str) -> u64
+    needs { std.sys.Fs, std.sys.Clock }
+    fails { std.sys.IoError } {
+    let ahora = std.sys.Clock.now()
+    std.sys.Fs.write_atomic(ruta, "${ahora} ${mensaje}\n")?
+    ahora
+}
+
+// Cuántos intentos caben en un presupuesto de tiempo, en milisegundos.
+pub fn intentos(presupuesto_ms: u64, costo_ms: u64) -> u64 {
+    if costo_ms == 0 { 0 } else { presupuesto_ms / costo_ms }
+}
+
+test "registrar escribe la marca de tiempo del reloj fijo" {
+    provide { std.sys.MemFs, std.sys.Clock.Fixed } {
+        let t = registrar("bitacora.txt", "listo")?
+        assert t == 0
+        assert std.sys.Fs.read_text("bitacora.txt")? == "0 listo\n"
+    }
+}
+
+test "los intentos nunca superan el presupuesto" (seed: u64, mut random: std.Tape) {
+    let presupuesto = random.pick(10000)
+    let costo = random.pick(500) + 1
+    assert intentos(presupuesto, costo) * costo <= presupuesto
+}
+```
+
+La firma de `registrar` cuenta toda su superficie: toca el disco y el reloj, y puede fallar al escribir. El primer test pone un disco en memoria y un reloj fijo, y comprueba el contenido exacto. No hay ninguna librería de mocks.
+
+El resultado con Blood 0.0.21 en Linux x86-64: `blood check` respondió `ok` y `blood test` terminó con `passed=2 failed=0`. Con una función `main` que imprime `intentos(1000, 300)`, `blood run` mostró `intentos: 3`.
+
+Después rompí la función a propósito, cambiando la división por una que redondea hacia arriba. El test de propiedades falló. El reductor llevó el caso original (presupuesto 7535, costo 201) a uno mínimo: presupuesto 1, costo 2, con `assertion_failed: 2 > 1`. Ese fallo llega con un caso que cabe en una línea, y eso le sirve a un agente.
+
+Hubo fricción. Blood necesita Clang 16 o superior para compilar a nativo, y esta máquina no lo tenía. Sin Clang, `blood test` rechaza el test nativo con `could not start clang`. Con `--engine vm`, el test de propiedades corre, pero el que usa `MemFs` responde `host effects require native execution`.
+
+Bajé el LLVM 19.1.7 oficial y enlacé a mano `libxml2.so.2` para que su `ld.lld` arrancara en esta distribución. Es un problema de mi entorno. Lo cuento porque tú pasarás por algo parecido.
+
+## Decisión 2: leer los números como del equipo
+
+El sitio de Blood afirma que es 2.37 veces más rápido que ripgrep 14 en una búsqueda con regex sobre un log de 50 MB: 36.3 ms frente a 86.2 ms. La cifra es de [blood-lang.org](https://blood-lang.org/) y no la reproduje, así que no la doy por hecho.
+
+El repositorio de [benchmarks](https://github.com/anomalyco/blood-benchmarks) merece crédito por su tono. Dice que incluye pérdidas honestas ("honest losses") y marca varias filas como `provisional` o `inconclusive`. Las comparaciones de compilación a escala, con ventajas de 94 y 304 veces frente a Cargo, usaron 3 corridas y quedaron como provisionales. Las de JSON frente a yyjson dieron entre 1.03 y 1.27 veces y se marcaron como no concluyentes.
+
+Mi regla: una cifra de rendimiento del autor del lenguaje es una pista. Antes de apostar, ejecuto el benchmark con mi carga en mi máquina.
+
+## Decisión 3: tratarlo como experimento y dejarlo fuera de producción
+
+El propio proyecto avisa. El README abre con: "Blood is early pre-alpha and will change a lot, with no backward compatibility before 1.0".
+
+Esto es lo que la documentación oficial reconoce hoy:
+
+- **Compatibilidad.** El release 0.0.21 ya lista cambios que rompen. Eliminó `std.sync.Mutex.with_try`, cambió `std.meta` y retiró diez elementos de la API pública.
+- **Seguridad de memoria.** La [política de seguridad](https://github.com/anomalyco/blood/blob/dev/.github/SECURITY.md) admite que el comprobador de ownership "still accepts some unsafe programs".
+- **Criptografía y TLS.** Nadie independiente los ha auditado. Para producción, el equipo recomienda terminar TLS delante, con Caddy, nginx, HAProxy o Cloudflare.
+- **Origen de los binarios.** Las notas del 0.0.19 dicen que los archivos salen de un CI privado y que las compilaciones no son reproducibles byte a byte. Cada archivo trae su suma SHA-256 en `SHA256SUMS.txt`.
+- **Plataformas.** macOS 15 o superior en Apple Silicon, Linux x86-64 con CPU Haswell, Zen o más nueva, y Linux arm64. Windows es experimental.
+
+Kit lo resume con sus palabras: "blood is very, very early. it is uneven. it is incomplete".
+
+También hay cosas a favor. El instalador verifica el SHA-256 del archivo antes de extraerlo. El README indica que Blood no envía datos de uso ni busca actualizaciones por su cuenta, y que el log local está apagado salvo que lo actives.
+
+## Qué significa si construyes con agentes
+
+El repositorio trae un directorio `skills/blood/` con instrucciones para agentes de código. El README propone instalar Blood pegando en tu agente un prompt que apunta al repositorio y a ese skill. El lenguaje se publica pensando en que un agente lo lea.
+
+Mi hipótesis: eso baja el costo de adoptarlo. El compilador trae guías versionadas con él, y `blood guide effects` imprime la tarjeta de efectos sin red. Lo que sigue pesando es el ecosistema: bibliotecas probadas durante años, depuradores, escáneres de seguridad y gente que sepa revisar el código.
+
+Mi lectura como arquitecto: lo que vale la pena copiar hoy es la idea, aunque no uses el lenguaje. Firmas que declaran sus dependencias externas, tests que las sustituyen y pruebas de propiedades con reducción. Puedes aplicar una disciplina parecida en TypeScript o Go con puertos explícitos, como detallo en [disciplina de desarrollo con Claude Code](/es/blog/agentic-saas-b2b-disciplina-de-desarrollo-con-claude-code).
+
+## Lo que no resuelve
+
+Este post no mide si Blood hace más productivo a un agente. Kit mismo dice que no puede separar ese efecto del de los modelos. Yo corrí un ejemplo pequeño, sin un proyecto real ni un agente de por medio.
+
+Tampoco comparé el rendimiento con Rust, Zig o Go. Y no evalué el ecosistema fuera de lo que lista el README: SQL, HTTP, interfaz nativa y formatos de datos. Que existan dentro del repositorio no dice cuánto se han usado fuera de Anomaly.
+
+## Cuándo aplicarlo
+
+- **Pruébalo ahora** si quieres ver cómo luce un lenguaje diseñado para ciclos de verificación cortos. Una tarde con `blood new` y `blood test` basta.
+- **Úsalo en una herramienta interna desechable** si tienes una CPU compatible, Clang 16 o superior, y toleras reescribir cuando cambie la sintaxis.
+- **Espera** si necesitas estabilidad de API, criptografía auditada o Windows de primera clase.
+- **Déjalo fuera de producción** para todo lo que toque secretos, TLS o datos de terceros, mientras el propio proyecto diga lo contrario.
+
+## Qué te llevas
+
+Blood es el lenguaje de Anomaly, la empresa de opencode, y salió en versión pública el 22 de diciembre de 2026. Su apuesta es acortar el ciclo de verificación con chequeo incremental, servicios declarados en la firma y tests de propiedades. Mi ejemplo compiló, pasó dos tests y falló como esperaba cuando lo rompí.
+
+Tres acciones para esta semana. Instala la versión vigente y corre `blood guide effects` y `blood test` sobre un proyecto vacío. Escribe una función con `needs` y pruébala con un servicio falso, para ver si te convence la ergonomía. Y revisa tus propios servicios: si no declaran qué tocan, un agente (o tú) tardará más en probarlos.
+
+¿Lo has probado ya? Cuéntame en los comentarios qué te encontró el compilador.
