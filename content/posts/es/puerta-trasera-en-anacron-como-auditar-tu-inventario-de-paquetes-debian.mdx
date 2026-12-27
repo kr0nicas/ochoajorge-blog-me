@@ -1,0 +1,180 @@
+---
+title: "Puerta trasera en anacron: cómo auditar tu inventario de paquetes Debian"
+description: "Google halló en el anacron de Debian una puerta trasera que corre un payload como root. Qué versiones afecta y cómo auditar tu flota sin falsos positivos."
+keyPoints:
+  - "Una puerta trasera en anacron 2.3-46 a 2.3-53 ejecuta como root un archivo de 4 KB de /tmp si su SHA-256 coincide. Debian estable y las LTS de Ubuntu no la recibieron."
+  - "El arreglo de Ubuntu 26.10 (2.3-50ubuntu1.1) cae dentro del rango afectado. Un inventario que compara rangos marca como vulnerable un host ya parchado."
+  - "Una tabla de versiones corregidas exactas más dpkg --compare-versions clasifica cada host en segundos, y la búsqueda de la cadena en el binario confirma el contenido real."
+date: "2026-12-29"
+tags: ["seguridad", "infraestructura", "devops", "gobernanza"]
+pillar: "seguridad"
+type: "radar"
+lang: "es"
+draft: false
+featured: false
+coverImage: "/og-images/puerta-trasera-en-anacron-como-auditar-tu-inventario-de-paquetes-debian.jpg"
+coverImageAlt: "Portada provisional: composición geométrica sobre fondo carbón con rectángulos grises y azules superpuestos y un círculo naranja, sin texto."
+resources:
+  - label: "backdoor in upstream anacron since Dec 2025 — Google Security, oss-security"
+    url: "https://www.openwall.com/lists/oss-security/2026/12/24/12"
+  - label: "CVE-2026-159651 — Debian Security Tracker"
+    url: "https://security-tracker.debian.org/tracker/CVE-2026-159651"
+  - label: "CVE-2026-159651 y USN-9926-1 — Ubuntu"
+    url: "https://ubuntu.com/security/CVE-2026-159651"
+---
+
+Durante un año, el paquete de anacron que Debian distribuía llevó una función capaz de ejecutar como root un archivo de 4 KB de `/tmp`, siempre que su SHA-256 coincidiera con uno escondido en un mensaje de error. Google Security lo reportó al equipo de seguridad de Debian el 23 de diciembre de 2026 y publicó el detalle en oss-security, archivado el 24. El CVE es **CVE-2026-159651**, con 7.0 de CVSS.
+
+Anacron es el planificador que corre las tareas perdidas mientras el equipo estaba apagado. Vive en laptops, escritorios y servidores pequeños, justo donde casi nadie mantiene un inventario de versiones.
+
+Leí el aviso de Google, el tracker de Debian y la página de Ubuntu, y escribí el chequeo que correría esta semana sobre cualquier máquina con apt. Aquí va el análisis y el código.
+
+## Qué pasó
+
+Google encontró la puerta trasera durante una auditoría de paquetes de Debian, en las versiones **2.3-46 a 2.3-53**. Permite ejecutar como root un payload de 4 KB que coincida con un hash concreto. Google no sabe cuál es el payload; supone que es un primer escalón (stager) que ejecuta código adicional.
+
+El mecanismo, resumido de su aviso:
+
+- El commit que la introdujo agregaba verificación de hashes de los archivos de anacron. Arreglaba un bug reportado por el mismo autor del commit.
+- El código malicioso vive en `readtab.c`: el hash del payload viaja codificado dentro de la lista de mensajes de error.
+- Un cambio en `main.c` oculta el trabajo falso al imprimir los logs.
+- Si existe un `/tmp/anacron-XXXXXXX` de exactamente 4 KB y su hash coincide, `launch_job` arma un "comando de correo" con el contenido del archivo y lo ejecuta con `execl`.
+
+El NVD describe el factor atenuante: la explotación requiere acceso local, y el contenido que coincide con el hash probablemente solo lo conoce el autor de la puerta trasera. De ahí el CVSS de 7.0, con complejidad de ataque alta. Eso no explica cómo un cambio así permaneció un año en el paquete.
+
+Estado por release, según el tracker de Debian y la página de Ubuntu:
+
+| Release | Versión de anacron | Estado |
+|---|---|---|
+| Debian 12 (bookworm) | 2.3-36 | No afectada |
+| Debian 13 (trixie) | 2.3-43 | No afectada |
+| Debian testing y unstable | 2.3-46 a 2.3-53 | Afectada; corregida en 2.3-53.1 |
+| Ubuntu 26.10 | 2.3-50ubuntu1 | Afectada; corregida en 2.3-50ubuntu1.1 (USN-9926-1, 25 de diciembre) |
+| Ubuntu 14.04 a 26.04 LTS | — | No afectadas |
+
+## Decisión 1: no confíes en el rango de versiones
+
+Aquí está la trampa del aviso. La descripción del CVE dice "2.3-46 a 2.3-53, incluido 2.3-50ubuntu1" y la corrección de Ubuntu es **2.3-50ubuntu1.1**. Esa versión ordena después de 2.3-46 y antes de 2.3-53. Lo comprobé con dpkg:
+
+```bash
+dpkg --compare-versions 2.3-50ubuntu1.1 ge 2.3-46 && \
+dpkg --compare-versions 2.3-50ubuntu1.1 le 2.3-53 && echo "el parche cae dentro del rango"
+```
+
+La salida fue `el parche cae dentro del rango`. Un escáner que solo pregunta "¿la versión está entre 2.3-46 y 2.3-53?" marca como vulnerable un host de Ubuntu ya actualizado. Eso genera ruido y te quita la confianza en el inventario. La regla correcta tiene dos partes: una lista de versiones corregidas exactas, evaluada primero, y el rango como segunda pregunta.
+
+```python title="anacron_check.py"
+import subprocess
+import sys
+
+AFFECTED_FROM = "2.3-46"
+AFFECTED_TO = "2.3-53"
+# Exact fixed builds. The Ubuntu fix sorts INSIDE the affected range.
+FIXED = {"2.3-53.1", "2.3-50ubuntu1.1"}
+
+
+def dpkg_cmp(a: str, op: str, b: str) -> bool:
+    """True when `dpkg --compare-versions a op b` succeeds."""
+    return subprocess.run(["dpkg", "--compare-versions", a, op, b]).returncode == 0
+
+
+def classify(version: str) -> str:
+    if not version:
+        return "not-installed"  # dpkg-query prints an empty version for removed packages
+    if version in FIXED:
+        return "fixed"
+    if dpkg_cmp(version, "ge", AFFECTED_FROM) and dpkg_cmp(version, "le", AFFECTED_TO):
+        return "affected"
+    if dpkg_cmp(version, "lt", AFFECTED_FROM):
+        return "not-affected"
+    return "unknown"  # newer than the advisory: read the changelog
+
+
+if __name__ == "__main__":
+    for v in sys.argv[1:]:
+        print(f"{v:20} {classify(v)}")
+```
+
+Corrí una variante del script contra las versiones de la tabla, junto a la comparación ingenua por rango. Esta es la salida real:
+
+```text
+2.3-43               range-only=False  classify=not-affected
+2.3-46               range-only=True   classify=affected
+2.3-50ubuntu1        range-only=True   classify=affected
+2.3-50ubuntu1.1      range-only=True   classify=fixed
+2.3-53               range-only=True   classify=affected
+2.3-53.1             range-only=False  classify=fixed
+2.3-36               range-only=False  classify=not-affected
+```
+
+La fila de `2.3-50ubuntu1.1` es la que importa: el rango dice "afectada" y la tabla exacta dice "corregida".
+
+## Decisión 2: delega el orden de versiones a dpkg
+
+Podrías partir la cadena en números y compararlos en Python. Funciona hasta el primer sufijo `ubuntu`, la primera tilde o el primer epoch. El orden de versiones de Debian tiene reglas propias, y `dpkg --compare-versions` las implementa de forma oficial. El script llama al binario en lugar de reimplementarlas.
+
+El costo es un proceso por comparación, irrelevante para un inventario de cientos de hosts. En una flota de miles, `python-apt` expone la misma comparación sin lanzar procesos.
+
+Toda versión que el script no puede clasificar cae en `unknown` y exige leer el changelog. Una versión posterior a 2.3-53.1 no se declara limpia por defecto.
+
+## Decisión 3: busca la cadena en el binario
+
+La versión del paquete describe lo que dice el empaquetador. El binario describe lo que corre. El aviso de Google indica que el hash del payload viaja dentro de una cadena base64 en la lista de errores, y Tenable informó que esa cadena completa aparece en el binario amd64 de Ubuntu 26.10 (2.3-50ubuntu1). Con eso, la comprobación del binario cabe en una línea:
+
+```bash
+grep -c -a -F 'AAAAAAABKCDX8ts7Ik86X-Q2VTTTxku_iT9TKb6r1pjTxl-5OWTQHS91c3Ivc2Jpbi9hbmFjcm9u' /usr/sbin/anacron
+```
+
+La probé contra dos archivos sintéticos: devuelve `1` si la cadena está y `0`, con código de salida 1, si no. No la corrí contra un binario real afectado, porque en mi máquina de pruebas anacron no está instalado. Trátala como señal complementaria. Detecta esta cadena exacta en esta ruta; una recompilación con otro hash no la dispararía, así que la comparación de versiones sigue siendo la base.
+
+## Decisión 4: lee la versión instalada y trata el vacío como dato
+
+Para cada host, la versión sale de `dpkg-query`:
+
+```bash
+v=$(dpkg-query -W -f='${Version}' anacron 2>/dev/null) && python3 anacron_check.py "$v"
+```
+
+Probé esta línea en mi máquina, donde anacron no está instalado. `dpkg-query` terminó con éxito y devolvió una versión vacía, y mi primera versión del script la clasificó como `not-affected`. La respuesta salía bien por accidente: `dpkg --compare-versions` ordena la cadena vacía por debajo de cualquier versión. El script ahora responde `not-installed` ante una versión vacía. Un host sin el paquete queda registrado con un estado propio, distinto de "limpio", y tu inventario puede separar los hosts sin anacron de los que tienen una versión corregida.
+
+## Decisión 5: revisa el parche entrante por sus efectos
+
+La lección de revisión la da el propio aviso. El cambio llegó como mejora ("verificar hashes de scripts") para arreglar un bug que reportó quien lo escribió. El código malicioso estaba repartido: un parser, un mensaje de error, un bucle de logs y la función que lanza trabajos.
+
+Tres señales que ahora busco en el parche de un colaborador nuevo:
+
+1. **Quien reporta el bug y quien manda el arreglo es la misma persona**, y el arreglo agrega una función en vez de corregir la falla.
+2. **El parche toca el logging junto a la ejecución de procesos.** Un cambio que altera qué se imprime y qué se lanza en la misma pasada merece una segunda lectura.
+3. **Hay datos con aspecto de texto.** Una cadena larga en base64 dentro de un mensaje de error es una constante que alguien debe explicar.
+
+Ninguna señal prueba nada por sí sola. Sirven para decidir qué parches pasan de una revisión rápida a una lectura línea por línea. Es el mismo criterio de [revisar la configuración de agentes como código ejecutable](/es/blog/archivos-de-configuracion-de-agentes-el-vector-de-ai-hulud-en-345-repos): el archivo que parece inocuo se revisa por lo que ejecuta.
+
+## Para qué te sirve esta semana
+
+Con acceso a tus hosts Debian, Ubuntu o derivados:
+
+1. Corre `apt policy anacron` y anota la versión instalada.
+2. Compara con la tabla de arriba. En Debian testing o unstable, actualiza a 2.3-53.1 o superior. En Ubuntu 26.10, a 2.3-50ubuntu1.1. Ubuntu indica que una actualización normal del sistema basta.
+3. Si no necesitas anacron, quítalo. Un servicio que no usas deja de ser superficie de ataque.
+4. Agrega el script a tu inventario con la tabla de versiones corregidas como configuración. La próxima vez que salga un aviso con rangos, la tabla se edita en una línea.
+
+La fórmula de prioridad por explotabilidad y exposición que armé en [parches en horas con agentes ofensivos](/es/blog/parches-en-horas-agentes-ofensivos-cobran-la-deuda-tecnica) tiene un prerrequisito: saber qué versión corre cada host. Este chequeo cubre ese paso. Ubuntu publicó su corrección el 25 de diciembre, dos días después del reporte a Debian, y tu inventario debe responder en ese mismo plazo.
+
+## Lo que no resuelve
+
+- **Desconocemos el payload que esperaba el atacante.** Google no lo conoce, y una versión afectada no implica compromiso. Revisar un posible incidente exige logs de `/tmp` y de procesos de root, que este script no mira.
+- **La comprobación del binario cubre una cadena.** Un binario recompilado con otro hash pasaría limpio.
+- **Cubre el ecosistema apt.** Para hosts RPM necesitas otra tabla y otro comparador.
+- **La tabla de versiones corregidas la mantienes tú.** Si un derivado empaqueta su propia corrección, hay que agregarla a mano.
+
+## Cuándo aplicarlo
+
+- Administras laptops, escritorios o servidores con Debian testing, unstable, Kali o Ubuntu 26.10.
+- Tu inventario hoy decide con rangos de versión.
+- Necesitas una respuesta rápida a un aviso cuya corrección cae dentro del rango.
+
+Si solo usas Debian estable o Ubuntu LTS, el CVE no te afecta según los trackers. Aun así, guarda el script: el patrón de la lista de corregidas sirve para el siguiente aviso.
+
+## Qué te llevas
+
+Esta semana corre `apt policy anacron` en tus máquinas Debian y Ubuntu. Si alguna está en testing, unstable o Ubuntu 26.10, actualiza y confirma la versión exacta. Cambia tu inventario para que evalúe primero una lista de versiones corregidas y después el rango. Y cuando revises el siguiente parche de un colaborador nuevo, lee qué lanza, qué imprime y qué constantes trae antes de leer lo que promete.
