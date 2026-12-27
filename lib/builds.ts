@@ -28,6 +28,8 @@ interface BuildsContent {
     casesTitle: string;
     labels: { problem: string; approach: string; result: string; decision: string };
     cases: BuildCase[];
+    /** Home page card for the first case. */
+    homeFeature: { summary: string; stats: { value: string; label: string }[]; cta: string };
     moreTitle: string;
     more: string[];
     aiTitle: string;
@@ -93,6 +95,16 @@ export const BUILDS: Record<Locale, BuildsContent> = {
                 stack: ["Go", "Python", "TypeScript", "PostgreSQL", "MCP"],
             },
         ],
+        homeFeature: {
+            summary:
+                "Diseñé nueve agentes con roles separados: quien programa no puede tocar las pruebas, cada historia tiene un tope en USD y yo apruebo cada release.",
+            stats: [
+                { value: "9", label: "historias completadas en un piloto de dos sprints" },
+                { value: "0,5–1,5 USD", label: "por historia en un producto Go + Next.js" },
+                { value: "96%", label: "de cobertura de pruebas" },
+            ],
+            cta: "Ver el caso completo",
+        },
         moreTitle: "Más de lo que construyo",
         more: [
             "Centro de mando para agentes de código: lanza y monitorea sesiones con costo y estado en vivo.",
@@ -192,6 +204,16 @@ export const BUILDS: Record<Locale, BuildsContent> = {
                 stack: ["Go", "Python", "TypeScript", "PostgreSQL", "MCP"],
             },
         ],
+        homeFeature: {
+            summary:
+                "I designed nine agents with separate roles: the developer cannot touch the tests, every story has a USD cap, and I approve every release.",
+            stats: [
+                { value: "9", label: "stories completed in a two-sprint pilot" },
+                { value: "$0.5–1.5", label: "per story on a Go + Next.js product" },
+                { value: "96%", label: "test coverage" },
+            ],
+            cta: "Read the full case",
+        },
         moreTitle: "More of what I build",
         more: [
             "A command center for coding agents: launch and monitor sessions with live cost and status.",

@@ -1,19 +1,18 @@
-import { CoverArt } from "@/components/blog/CoverArt";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import {
   getAllPosts,
   getAllSeries,
-  getHeroPost,
   getPostsBySeries,
 } from "@/lib/posts";
 import { PostCard } from "@/components/blog/PostCard";
 import { Hero } from "@/components/layout/Hero";
 import { AnimatedSection } from "@/components/shared/AnimatedSection";
 import { NewsletterForm } from "@/components/shared/NewsletterForm";
-import { formatDate, localizedAlternates, siteConfig } from "@/lib/utils";
+import { localizedAlternates, siteConfig } from "@/lib/utils";
 import { getDictionary, Locale } from "@/lib/dictionary";
+import { BUILDS } from "@/lib/builds";
 import { TopicHighlights } from "@/components/blog/TopicHighlights";
 import { getReactionCounts } from "@/lib/reactions";
 
@@ -40,11 +39,10 @@ export default async function HomePage({
   const { lang } = await params;
   const locale = (lang === "es" ? "es" : "en") as Locale;
   const dict = getDictionary(locale);
-  const heroPost = getHeroPost(locale);
+  const builds = BUILDS[locale];
+  const featuredCase = builds.cases[0];
   const allPosts = getAllPosts(locale).filter((post) => !post.draft);
-  const recentPosts = allPosts
-    .filter((post) => post.slug !== heroPost?.slug)
-    .slice(0, 6);
+  const recentPosts = allPosts.slice(0, 6);
   const reactionCounts = await getReactionCounts(
     locale,
     recentPosts.map((post) => post.slug)
@@ -73,60 +71,42 @@ export default async function HomePage({
   return (
     <>
       {/* ── Hero `$ whoami` ─────────────────────────────────────── */}
-      <Hero dict={dict.hero} />
+      <Hero dict={dict.hero} lang={locale} />
 
-      {/* ── Featured post — big OG artwork ──────────────────────── */}
-      {/* Rendered statically (no AnimatedSection): this is the page's LCP
-          element — entrance animations (initial opacity 0) make its paint
-          time flaky */}
-      {heroPost && (
-        <section className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+      {/* ── Featured case — the author's own work ───────────────── */}
+      <section aria-labelledby="featured-case" className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+        <p className="mb-4 font-mono text-xs uppercase tracking-widest text-[var(--brand)]">
+          {isSpanish ? "// lo que construyo" : "// what I build"}
+        </p>
+        <article className="grid gap-8 rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-6 transition-all duration-300 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-md)] lg:grid-cols-[3fr_2fr] lg:gap-12 lg:p-8">
           <div>
-            <p className="mb-4 font-mono text-xs uppercase tracking-widest text-[var(--brand)]">
-              {isSpanish ? "// destacado" : "// featured"}
-            </p>
-            <article className="group grid gap-6 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] transition-all duration-300 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-md)] lg:grid-cols-[3fr_2fr]">
-              <Link
-                href={`/${lang}/blog/${heroPost.slug}`}
-                tabIndex={-1}
-                aria-hidden="true"
-                className="no-underline"
-              >
-                <CoverArt
-                  post={heroPost}
-                  lang={lang}
-                  priority
-                  sizes="(max-width: 1024px) 100vw, 620px"
-                  className="h-full"
-                />
-              </Link>
-              <div className="flex flex-col justify-center p-6 lg:pl-0 lg:pr-8">
-                <Link
-                  href={`/${lang}/blog/${heroPost.slug}`}
-                  className="no-underline"
-                  aria-label={`Read: ${heroPost.title}`}
-                >
-                  <h2 className="font-display text-2xl font-bold leading-tight tracking-tight text-[var(--text-primary)] transition-colors duration-200 group-hover:text-[var(--brand-light)] sm:text-3xl">
-                    {heroPost.title}
-                  </h2>
-                </Link>
-                <p className="mt-3 leading-relaxed text-[var(--text-secondary)] line-clamp-3">
-                  {heroPost.description}
-                </p>
-                <div className="mt-5 flex items-center gap-2 font-mono text-xs text-[var(--text-muted)]">
-                  <span>{formatDate(heroPost.date, lang)}</span>
-                  {heroPost.readingTime && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>{heroPost.readingTime} min</span>
-                    </>
-                  )}
-                </div>
-              </div>
-            </article>
+            <h2
+              id="featured-case"
+              className="font-display text-2xl font-bold leading-tight tracking-tight text-[var(--text-primary)] sm:text-3xl"
+            >
+              {featuredCase.title}
+            </h2>
+            <p className="mt-4 leading-relaxed text-[var(--text-secondary)]">{featuredCase.problem}</p>
+            <p className="mt-3 leading-relaxed text-[var(--text-secondary)]">{builds.homeFeature.summary}</p>
+            <Link
+              href={`/${locale}/projects#cases-title`}
+              id="homepage-featured-case"
+              className="group mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--brand-light)] transition-opacity hover:opacity-80"
+            >
+              {builds.homeFeature.cta}
+              <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+            </Link>
           </div>
-        </section>
-      )}
+          <dl className="flex flex-col justify-center gap-5 border-t border-[var(--border)] pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+            {builds.homeFeature.stats.map((stat) => (
+              <div key={stat.label} className="flex flex-col-reverse">
+                <dt className="mt-1 text-sm leading-snug text-[var(--text-muted)]">{stat.label}</dt>
+                <dd className="font-display text-3xl font-bold tabular-nums text-[var(--text-primary)]">{stat.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </article>
+      </section>
 
       {/* ── Topic Highlights ────────────────────────────────────── */}
       <section className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
@@ -197,17 +177,15 @@ export default async function HomePage({
             <div className="mt-4 max-w-3xl leading-relaxed text-[var(--text-secondary)]">
               {isSpanish ? (
                 <p>
-                  Technical Solutions Architect basado en El Salvador, experto en <strong>Google Cloud</strong> y Kubernetes.
-                  Ayudo a transformar infraestructuras corporativas aplicando patrones de <strong>Arquitectura Limpia</strong>.
-                  Actualmente construyendo software de alto rendimiento con <span className="font-medium text-[var(--text-primary)]">Go</span>,
-                  Python y <span className="font-medium text-[var(--text-primary)]">Agentes IA</span> autónomos.
+                  Arquitecto de tecnología en San Salvador, con certificación <strong>Google Cloud Professional Cloud Architect</strong>.
+                  Llevo casi una década diseñando la migración de plataformas corporativas a la nube con Kubernetes y{" "}
+                  <strong>Clean Architecture</strong>, y hoy mi foco son los agentes de IA en producción.
                 </p>
               ) : (
                 <p>
-                  Technical Solutions Architect based in El Salvador, expert in <strong>Google Cloud</strong> and Kubernetes.
-                  I help transform corporate infrastructures by applying <strong>Clean Architecture</strong> patterns.
-                  Currently building high-performance software with <span className="font-medium text-[var(--text-primary)]">Go</span>,
-                  Python, and autonomous <span className="font-medium text-[var(--text-primary)]">AI Agents</span>.
+                  Technology architect based in San Salvador, certified as a <strong>Google Cloud Professional Cloud Architect</strong>.
+                  I&apos;ve spent almost a decade designing cloud migrations of enterprise platforms with Kubernetes and{" "}
+                  <strong>Clean Architecture</strong>, and my focus today is AI agents in production.
                 </p>
               )}
             </div>

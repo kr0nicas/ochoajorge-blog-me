@@ -9,8 +9,13 @@ export const dictionaries = {
             search: "Buscar...",
         },
         hero: {
-            title: "Arquitecto de Plataforma & Entusiasta Tech",
-            subtitle: "Arquitecto de tecnología con más de 14 años construyendo software. Llevo stacks heredados a plataformas cloud-first con Go y Kubernetes, y escribo sobre arquitectura, agentes de IA en producción y cómo hacer que los sistemas escalen junto con el equipo que los opera.",
+            role: "Arquitecto de software · San Salvador",
+            headline: "Llevo agentes de IA y plataformas cloud",
+            headlineAccent: "a producción",
+            subtitle: "Más de 14 años construyendo software, desde plataformas corporativas en la nube hasta productos propios hechos con agentes de IA. Aquí escribo sobre cómo diseñar, operar y gobernar esos agentes cuando dejan de ser un demo.",
+            availability: "Escucho propuestas de roles de arquitectura, plataforma e IA aplicada, remotos o híbridos.",
+            contactCta: "Hablemos",
+            guideCta: "Guía de agentes en producción",
         },
         footer: {
             built_with: "Construido con",
@@ -44,8 +49,13 @@ export const dictionaries = {
             search: "Search...",
         },
         hero: {
-            title: "Technology Architect & Cloud Strategist",
-            subtitle: "Technology architect with 14+ years building software and a decade leading cloud transformations at enterprise scale. I write about production-grade architecture: Go, Kubernetes, Clean Architecture, and integrating AI agents without breaking your stack.",
+            role: "Software architect · San Salvador",
+            headline: "I take AI agents and cloud platforms",
+            headlineAccent: "to production",
+            subtitle: "14+ years building software, from enterprise cloud platforms to my own products built with AI agents. Here I write about designing, running, and governing those agents once they stop being a demo.",
+            availability: "I'm open to software architecture, platform, and applied AI roles, remote or hybrid.",
+            contactCta: "Let's talk",
+            guideCta: "AI agents guide (Spanish)",
         },
         footer: {
             built_with: "Built with",
