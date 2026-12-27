@@ -1,0 +1,201 @@
+---
+title: "Salidas estructuradas sin garantía: cómo llamar a Claude 5.6 con un esquema JSON"
+description: "Opus 5.6 y Sonnet 5.6 ya no garantizan el esquema JSON: stop_reason nuevo, tokens cobrados y un cliente en Python que trata el fallo como parte del flujo."
+keyPoints:
+  - "En Opus 5.6 y Sonnet 5.6 el esquema deja de ser garantía: la API responde 200 con stop_reason schema_enforcement_failed, el contenido puede venir vacío y la respuesta se cobra."
+  - "Parsear solo con end_turn, reintentar una vez desde tu código y mandar el caso a una cola humana convierte el fallo en un resultado más del flujo, no en una excepción."
+  - "Propiedades requeridas con null, max_tokens al doble de lo esperado y un registro de tokens de respuestas fallidas evitan inventos, cortes y sorpresas en la factura."
+date: "2026-12-31"
+tags: ["agentes-ia", "produccion", "costos", "python"]
+pillar: "construir-con-ia"
+type: "radar"
+lang: "es"
+draft: false
+featured: false
+coverImage: "/og-images/salidas-estructuradas-sin-garantia-como-llamar-a-claude-56-con-un-esquema-json.jpg"
+coverImageAlt: "Portada provisional: composición geométrica sobre fondo carbón con rectángulos grises y azules superpuestos y un círculo naranja, sin texto."
+resources:
+  - label: "Structured outputs change on Claude Opus 5.6 and Claude Sonnet 5.6 — Claude changelog"
+    url: "https://claude.com/changelog/structured-outputs-v2"
+  - label: "Troubleshooting structured outputs — Claude Platform Docs"
+    url: "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting"
+  - label: "Structured outputs on later models — Claude Platform Docs"
+    url: "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/later-models"
+  - label: "What's new in Claude Opus 5.6 — Claude Platform Docs"
+    url: "https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6"
+---
+
+Con Claude Opus 5.5, un esquema JSON era una garantía: la salida cumplía el esquema. Con **Opus 5.6 y Sonnet 5.6**, el esquema es una petición. La API responde 200, con `stop_reason: "schema_enforcement_failed"`, el `content` puede venir vacío y la respuesta se factura. El changelog de Anthropic lo llama *Structured Outputs v2* y lo declara un cambio incompatible.
+
+El cambio afecta a las salidas JSON y al uso estricto de herramientas (`strict: true`). Cualquier pipeline que haga `json.loads(response.content[0].text)` y confíe en el resultado se rompe en silencio al cambiar el ID del modelo.
+
+Leí el changelog y las páginas de documentación sobre modelos posteriores a 5.5 y sobre solución de problemas. Esto es lo que cambiaría en un cliente antes de migrar, con el código que escribí.
+
+## Qué cambió exactamente
+
+La documentación define "modelo posterior" como cualquiera con número de versión por encima de 5.5. Claude 5.5, Fable 5.2 y Mythos Preview son modelos anteriores y siguen documentados con su comportamiento anterior.
+
+Una petición con esquema solo llega a un modelo posterior si lo nombras en `model` o en una entrada de `fallbacks`. Un alias o `fallbacks: "default"` no te mueve a él desde un modelo anterior. La migración es explícita.
+
+Lo que cambia en la respuesta, según la documentación:
+
+- **Salida que nunca coincide:** la respuesta termina con `stop_reason: "schema_enforcement_failed"`. Es un 200, no un error.
+- **Valores inventados:** si el dato falta en la entrada, Claude puede inventarlo. También puede omitir una propiedad opcional aunque la entrada la tenga.
+- **Arreglos cortos:** un arreglo puede detenerse tras su primer elemento cuando la última propiedad de cada elemento es texto libre largo.
+- **Facturación:** pagas la respuesta que termina en `schema_enforcement_failed`, también en lotes, y el texto que Claude escribe antes del JSON o de la herramienta, aunque la API no lo devuelva.
+- **Límite de tokens:** la salida que no se devuelve cuenta contra `max_tokens`. La documentación recomienda dejar espacio para el doble de la salida esperada, incluido el razonamiento.
+
+Cómo llega el fallo según dónde lo llames:
+
+| Dónde | Qué recibes |
+|---|---|
+| API de Claude | 200 con `stop_reason: "schema_enforcement_failed"` |
+| Amazon Bedrock | Error 400 (por ahora, según el changelog) |
+| Resultados de lote | Tipo `succeeded` |
+| Compatibilidad con el SDK de OpenAI | `finish_reason: "length"`, igual que un corte por tokens |
+| Hilos de mensajes | La respuesta puede quedarse en el hilo; empieza uno nuevo sin ella |
+
+La fila de los lotes es la peligrosa: el resultado se ve exitoso y trae basura. Los SDK tampoco reintentan. `client.messages.parse()` lanza un `ValidationError` si el JSON llegó cortado, y el error no menciona el motivo de parada.
+
+Hay un cambio vecino para quien usaba herramientas con tal de obtener JSON. Según la guía de migración de Opus 5.6, si vienes de Opus 5 o anteriores, los tipos `any` y `tool` de `tool_choice` devuelven un 400. La alternativa documentada es `auto` con uso estricto de herramientas o salidas estructuradas, y decir en el prompt cuándo aplica la herramienta. El modelo puede no llamarla, así que hay que manejar una respuesta sin bloque `tool_use`. Ya no puedes exigir la llamada desde la API; esa exigencia pasa al prompt y a tu código.
+
+## Decisión 1: el fallo es un resultado, no una excepción
+
+La documentación pide parsear el JSON solo cuando `stop_reason` es `end_turn`, y la entrada de una herramienta estricta solo con `tool_use`. Cualquier otra razón de parada puede traer una salida que no cumple el esquema. En lugar de dejar que esa condición suba como excepción por todo el código, la modelo como un resultado:
+
+```python title="structured_call.py"
+from dataclasses import dataclass
+
+from pydantic import BaseModel, ValidationError
+
+
+class Invoice(BaseModel):
+    vendor: str
+    total: float
+    due_date: str | None  # required key, nullable: avoids made-up values
+
+
+@dataclass
+class Outcome:
+    ok: bool
+    value: Invoice | None = None
+    reason: str = ""
+    billed_tokens: int = 0
+
+
+def structured_call(client, prompt: str, schema: dict, expected_tokens: int = 400,
+                    attempts: int = 2) -> Outcome:
+    billed = 0
+    reason = ""
+    for _ in range(attempts):
+        try:
+            resp = client.messages.create(
+                model="claude-opus-5-6",
+                # Unreturned output also counts toward max_tokens: leave 2x room.
+                max_tokens=expected_tokens * 2,
+                messages=[{"role": "user", "content": prompt}],
+                output_config={"format": {"type": "json_schema", "schema": schema}},
+            )
+        except Exception as exc:  # Bedrock answers 400 instead of a stop reason
+            if getattr(exc, "status_code", None) == 400 and "match the schema" in str(exc):
+                reason = "bedrock_schema_400"
+                continue  # any other 400 is a bad request: let it raise
+            raise
+        billed += resp.usage.output_tokens  # failed responses are billed too
+        if resp.stop_reason != "end_turn":
+            reason = resp.stop_reason  # schema_enforcement_failed, max_tokens, refusal
+            continue
+        text = [b.text for b in resp.content if b.type == "text"][-1]
+        try:
+            return Outcome(True, Invoice.model_validate_json(text), "", billed)
+        except ValidationError as exc:
+            reason = f"validation:{exc.error_count()}"
+    return Outcome(False, None, reason, billed)  # caller sends it to a human queue
+```
+
+Tres detalles del código:
+
+- **Solo `end_turn` llega al parser.** `max_tokens`, `refusal` y `schema_enforcement_failed` se acumulan como `reason`.
+- **Un 400 de Bedrock se distingue por su mensaje.** Cualquier otro 400, como un esquema con una palabra clave no estándar, se propaga. Reintentar un esquema inválido solo gasta tiempo.
+- **La validación local sigue ahí.** La API no hace cumplir longitudes de cadena ni algunas palabras clave no estándar, y la documentación pide revisarlas en tu código.
+
+## Decisión 2: reintento corto y cola humana
+
+La documentación propone cuatro pasos ante `schema_enforcement_failed`: descartar la respuesta (sin ejecutar sus llamadas a herramientas ni dejarla en el historial), reenviar la petición desde tu propio código, comparar prompt y esquema si vuelve a fallar, y si persiste registrar el caso o enviarlo a una persona. La propia documentación advierte que reenviar puede no ayudar si la entrada no trae un valor que el esquema exige, o si el caso es uno que el esquema no puede expresar.
+
+Por eso `attempts=2` y la cola humana al final. El segundo intento cuesta una llamada más y puede resolver un fallo esporádico, porque la petición era válida. Si el segundo también falla, el caso apunta a un problema de esquema o de datos, y una persona decide.
+
+Un detalle con herramientas de servidor: pueden haberse ejecutado ya en la respuesta descartada, y pueden correr otra vez en el reintento. Si una de ellas escribe en algún sistema, el reintento necesita idempotencia.
+
+## Decisión 3: el esquema no debe invitar a inventar
+
+Dos recomendaciones de la documentación cambian cómo escribo el esquema:
+
+1. **Propiedad requerida y nullable.** Si la entrada puede no traer un valor, la propiedad sigue siendo `required` y admite `null`. Una opcional invita a omitirla y una requerida sin `null` invita a inventar. En el esquema que escribí a mano, `due_date` es `{"type": ["string", "null"]}` y aparece en `required`.
+2. **Orden dentro de los elementos de un arreglo.** Si la última propiedad de cada elemento es texto libre largo, el arreglo puede cortarse tras el primer elemento. La solución documentada: hacerla requerida y poner una propiedad corta y requerida después.
+
+```python title="schema.py"
+INVOICE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "vendor": {"type": "string"},
+        "total": {"type": "number"},
+        "due_date": {"type": ["string", "null"]},
+    },
+    "required": ["vendor", "total", "due_date"],
+    "additionalProperties": False,
+}
+```
+
+Un aviso de la página de novedades de Opus 5.6: casi toda palabra clave que no sea JSON Schema estándar, como `nullable`, devuelve un 400. `{"type": ["string", "null"]}` es estándar y funciona.
+
+## Decisión 4: cuenta los tokens de lo que falló
+
+Los dos costos nuevos son la respuesta fallida y el texto que no ves. Para medirlos, el cliente devuelve `billed_tokens` incluso cuando `ok` es falso. Con ese campo en el mismo registro de [costo por tarea resuelta](/es/blog/ruteo-por-turno-entre-modelos-lo-que-ensena-copilot-fusion), la pregunta de la migración se responde con datos: cuántas tareas fallaron, cuánto costaron y cuántas terminaron en la cola humana.
+
+Con esquemas dinámicos hay otro límite. En modelos posteriores, un 429 con código `schema_compilation_rate_limit_exceeded` indica que tu organización agotó su parte del tiempo de compilación de esquemas. Manda menos esquemas distintos: define pocos, estables, y reutilízalos.
+
+El streaming cambia también. Los eventos `ping` pueden tardar hasta 30 segundos, así que un timeout de inactividad menor corta respuestas sanas.
+
+## Decisión 5: prueba el camino del fallo
+
+Un camino de error sin pruebas se descubre en producción. Escribí siete escenarios con un cliente simulado: respuesta correcta, fallo y éxito en el segundo intento, dos fallos seguidos, 400 de Bedrock, un 400 distinto que debe propagarse, JSON que pasa la API pero no mi modelo y un error ajeno que también debe propagarse. Los siete pasan:
+
+```text
+all structured_call checks passed
+```
+
+No corrí el código contra la API real. Para provocar el fallo con el servicio real, la documentación ofrece un esquema recursivo que ninguna salida puede cumplir: cada objeto exige contener otro. Úsalo solo para esta prueba, con `max_tokens` de al menos 1,024, y recuerda que la petición se factura.
+
+```json
+{
+  "type": "object",
+  "properties": { "next": { "$ref": "#" } },
+  "required": ["next"],
+  "additionalProperties": false
+}
+```
+
+## Para qué te sirve esta semana
+
+Si usas Claude 5.5 o anterior, nada cambia hasta que cambies el ID del modelo. Si tu plan para enero incluye Opus 5.6 o Sonnet 5.6, haz tres cosas antes: revisa que cada punto que parsea JSON mire `stop_reason`, duplica `max_tokens` en esas llamadas y agrega una cola para las respuestas que no se pudieron usar. En [la nota sobre Opus 5.6](/es/blog/claude-opus-5-6-benchmarks-y-mejoras) mencioné la razón de parada en una línea; este es el desarrollo.
+
+## Lo que no resuelve
+
+- **Un JSON válido no es un JSON correcto.** `null` evita muchos inventos, pero el modelo puede llenar un campo con un valor plausible y falso. La validación semántica sigue siendo tuya.
+- **Los fallos que se ven como éxito.** En lotes, el tipo `succeeded` no avisa. Revisa el `stop_reason` de cada resultado.
+- **Citas.** Con búsqueda web y esquema, la petición funciona pero el JSON no trae citas.
+- **El comportamiento de Bedrock puede cambiar.** El changelog dice "por ahora" sobre el 400; tu código debe aceptar los dos caminos.
+- **Mi código no tocó la API real.** Las pruebas usan un cliente simulado basado en la documentación.
+
+## Cuándo aplicarlo
+
+- Tu pipeline convierte salidas del modelo en datos que otro sistema consume sin revisión humana.
+- Planeas mover tráfico a Opus 5.6 o Sonnet 5.6, o ya lo moviste.
+- Pagas por lotes de extracción o clasificación donde un fallo silencioso contamina resultados.
+
+Si hoy extraes datos con modelos anteriores y no tienes motivo para cambiar, el cliente anterior sigue válido. Prepara este código para el día de la migración.
+
+## Qué te llevas
+
+Esta semana busca cada llamada con `output_config` o `strict: true` y agrega una condición: parsear solo con `end_turn`. Haz `required` con `null` todo campo que la entrada pueda no traer. Dobla `max_tokens` en esas llamadas. Y guarda los tokens de las respuestas fallidas junto al costo por tarea, para que la factura de enero no sea la primera señal.

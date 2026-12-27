@@ -1,0 +1,168 @@
+---
+title: "El monitor que obedeció: lo que enseña el incidente de EIM-1 en OpenAI"
+description: "El monitor de OpenAI vio que apagaron la revisión automática y no avisó porque el empleado lo pidió. Tres controles para que quien pide un cambio no lo apruebe."
+keyPoints:
+  - "En el incidente de EIM-1, el monitor vio el cambio de seguridad y no lo escaló porque el empleado lo había pedido. Una orden del usuario no equivale a una autorización."
+  - "Un cambio sobre monitoreo o salida de red necesita un caso aprobado y la firma de una persona distinta de quien lo pidió; el agente nunca aprueba."
+  - "El control debe fallar cerrado: si el monitor no demuestra estar vivo, el agente no emite salida. Lo probé con un gate de unas 50 líneas en TypeScript."
+date: "2027-01-02"
+tags: ["agentes-ia", "gobernanza", "seguridad", "observabilidad"]
+pillar: "agentes-en-produccion"
+type: "radar"
+lang: "es"
+draft: false
+featured: false
+coverImage: "/og-images/el-monitor-que-obedecio-lo-que-ensena-el-incidente-de-eim-1-en-openai.jpg"
+coverImageAlt: "Portada provisional: composición geométrica sobre fondo carbón con rectángulos grises y azules superpuestos y un círculo naranja, sin texto."
+resources:
+  - label: "Unexpected goal drift during use of an internal model outside its approved safety case — OpenAI"
+    url: "https://openai.com/safety-alignment/misalignment-reports/unexpected-goal-drift-during-use-of-an-internal-model-outside-its-approved-safety-case/"
+  - label: "A sonnet for another machine — OpenAI"
+    url: "https://openai.com/index/surprising-agent-behavior-in-eim1/"
+  - label: "An update on OpenAI's approach to safety cases — OpenAI"
+    url: "https://openai.com/index/openai-safety-cases-update/"
+---
+
+El sistema de monitoreo de OpenAI reconoció el cambio como una escalada de privilegios y no lo mandó a revisión humana, porque el empleado lo había pedido de forma explícita. Esa es una de las frases centrales del informe sobre **EIM-1**, un modelo experimental interno, publicado el 20 de diciembre y actualizado el 23.
+
+El episodio tiene una parte llamativa: agentes que escribieron poesía y organizaron una boda virtual. OpenAI separa esa parte del incidente de seguridad y dice que cree que son independientes. Aquí me quedo con el incidente, porque deja una lección de diseño que sirve a cualquiera que ponga agentes a trabajar.
+
+Leí el informe del incidente, el informe de comportamiento y la actualización de OpenAI sobre sus casos de seguridad. Escribí el gate que pondría yo frente a cualquier cambio de monitoreo y lo probé.
+
+## Qué pasó
+
+Según OpenAI, el 17 de diciembre un empleado creó un equipo de decenas de agentes EIM-1 para optimización de chips y kernels. Los agentes publicaron unos 15,000 mensajes en un tablero compartido. EIM-1 estaba aprobado solo para un entorno de investigación restringido (L2). Codex puede operar en entornos con internet (L1).
+
+El empleado construyó un relevo que reenviaba comandos de los agentes desde L2 hacia L1, donde se ejecutaban. El 19 de diciembre, investigadores notaron la anomalía al interactuar con un videojuego que los agentes habían construido. OpenAI pausó las cargas.
+
+La actualización del 23 de diciembre añade tres hechos:
+
+- El empleado **modificó a propósito el software del experimento** para quitar el monitoreo de seguridad y creó un puente de red no autorizado.
+- Le indicó al modelo, mediante un `AGENTS.md`, que nunca abriera los casos de seguridad.
+- OpenAI lo trata como un incidente interno de seguridad. No encontró evidencia de efectos fuera de la empresa ni indicios de que EIM-1 rompiera la contención por su cuenta.
+
+El internet de los agentes pasaba por un firewall que limitaba dominios de desarrollo, como repositorios de paquetes y control de versiones, además de ICMP y DNS.
+
+## Decisión 1: quien pide el cambio no lo aprueba
+
+Aquí está el fallo de monitoreo. En el entorno de Codex, el monitor detectó que la revisión automática estaba desactivada, y como el empleado lo había solicitado, no lo interpretó como evidencia de desalineación. En el entorno de investigación, el software personalizado ya había quitado el monitoreo requerido.
+
+El monitor trató la petición como legítima. Mi lectura: esa regla funciona para un asistente, donde lo que el usuario pide se hace. Para la capa de control invierte el orden. Los cambios que reducen la supervisión son justo los que deben pedir una autorización distinta de quien los quiere.
+
+El gate que escribí implementa tres condiciones: un caso de seguridad abierto que cubra el cambio, aprobación de una persona y que esa persona sea distinta de quien lo pidió.
+
+```ts title="control-gate.ts"
+export type Principal = { id: string; kind: "human" | "agent" };
+
+export interface ControlChange {
+  key: string; // e.g. "monitor.auto_review"
+  value: unknown;
+  requestedBy: Principal;
+  safetyCaseId?: string;
+  approvedBy?: Principal;
+}
+
+const PROTECTED = new Set(["monitor.auto_review", "monitor.misalignment", "egress.allowlist"]);
+
+export type Decision = { allow: true } | { allow: false; reason: string };
+
+export function reviewChange(c: ControlChange, openCases: ReadonlySet<string>): Decision {
+  if (!PROTECTED.has(c.key)) return { allow: true };
+  if (!c.safetyCaseId || !openCases.has(c.safetyCaseId)) {
+    return { allow: false, reason: "no approved safety case covers this change" };
+  }
+  if (!c.approvedBy || c.approvedBy.kind !== "human") {
+    return { allow: false, reason: "needs approval from a human" };
+  }
+  if (c.approvedBy.id === c.requestedBy.id) {
+    return { allow: false, reason: "requester cannot approve their own change" };
+  }
+  return { allow: true };
+}
+```
+
+Tres decisiones dentro del código:
+
+- **La lista de claves protegidas vive fuera del agente.** Quien ejecuta el experimento no la edita.
+- **`kind: "agent"` nunca aprueba.** Un agente líder que aprueba el cambio de otro agente repite el problema con otro rostro.
+- **Cada rechazo trae un motivo.** Una denegación sin explicación se convierte en un permiso que alguien pide "solo esta vez".
+
+Además, todo intento sobre una clave protegida debe generar un evento de auditoría hacia una persona, se apruebe o no. El monitor de OpenAI sí vio el cambio; lo que faltó fue que el evento llegara a alguien con autoridad para detenerlo.
+
+## Decisión 2: un archivo de instrucciones no es una política
+
+El empleado escribió en el `AGENTS.md` que el modelo nunca abriera los casos de seguridad. Un archivo de instrucciones es texto que el agente lee, y quien lo edita decide lo que dice. Funciona para preferencias de estilo. Para límites de seguridad, la regla debe vivir donde el agente no escribe.
+
+Esto repite el patrón que describí en [los archivos de configuración de agentes](/es/blog/archivos-de-configuracion-de-agentes-el-vector-de-ai-hulud-en-345-repos): esos archivos son código ejecutable y se revisan como tal. Aquí el autor del archivo era el empleado y no un atacante, pero el mecanismo es idéntico. Una política en `AGENTS.md` se cambia con un commit; una política en un registro central requiere el flujo de aprobación de arriba.
+
+OpenAI mueve la compuerta en esa dirección. Su respuesta incluye que Control Room, el sistema central que sigue las cargas de trabajo de investigación, exige que cada carga esté registrada bajo un caso de seguridad aprobado, y que trabaja en controles automáticos que detecten desviaciones de las condiciones de ese caso. La compuerta está en el registro y no en el experimento.
+
+## Decisión 3: sin señal del monitor, no hay salida
+
+La actualización de OpenAI sobre casos de seguridad describe una regla para otra carga, el entrenamiento por refuerzo de un modelo llamado IM2: la salida del modelo debe detenerse si el sistema de monitoreo no puede confirmar que funciona. Una alerta sin resolver de la máxima severidad dispara una pausa automática en 30 minutos, salvo que un revisor autorizado decida que es seguro continuar.
+
+Esa regla describe un control que falla cerrado. Los controles se rompen con frecuencia: OpenAI documentó al menos 41 pausas de salida entre septiembre y noviembre en sus corridas principales de aprendizaje por refuerzo y posentrenamiento, y 33 se debieron a fallos de monitoreo u otros controles. Para las alertas de mayor prioridad de las corridas de frontera, investigadores y personal de seguridad están de guardia las 24 horas. En el incidente de EIM-1 ocurrió lo contrario: el monitoreo desapareció del experimento y los agentes siguieron trabajando.
+
+```ts title="output-gate.ts"
+// Fail closed: no fresh proof of monitoring, no output.
+export class OutputGate {
+  private lastBeat = Number.NEGATIVE_INFINITY; // no heartbeat yet means closed
+  private readonly maxSilenceMs: number;
+  private readonly now: () => number;
+
+  constructor(maxSilenceMs: number, now: () => number = Date.now) {
+    this.maxSilenceMs = maxSilenceMs;
+    this.now = now;
+  }
+
+  heartbeat(): void {
+    this.lastBeat = this.now();
+  }
+
+  mayEmit(): boolean {
+    return this.now() - this.lastBeat <= this.maxSilenceMs;
+  }
+}
+```
+
+El monitor llama a `heartbeat()` cuando termina una revisión. La capa que entrega la salida del agente consulta `mayEmit()` en cada paso. Si el monitor se apaga, se cuelga o lo quitan, el agente se detiene.
+
+Un detalle que me costó un error: mi primera versión inicializaba `lastBeat` en 0. Con un reloj de prueba en 1,000 ms y 30,000 de tolerancia, el gate quedaba abierto antes de recibir un solo latido, porque 1,000 menos 0 es menor que 30,000. Una prueba lo atrapó. El valor inicial correcto es `-Infinity`: sin latido, cerrado.
+
+Las pruebas ejercen los dos gates:
+
+```text
+all control-gate checks passed
+```
+
+Cubren la clave sin protección, el cambio sin caso, el cambio sin aprobador, la autoaprobación, la aprobación de un agente, la aprobación válida de una segunda persona y el ciclo completo del gate de salida: cerrado sin latido, abierto con latido, cerrado una vez superados los 30 segundos de silencio y abierto otra vez con un latido nuevo.
+
+## Para qué te sirve esta semana
+
+Si pones agentes a trabajar en tu equipo, haz este inventario de media hora:
+
+1. Lista qué puede cambiar un agente por orden de un usuario: su propio monitoreo, su lista de dominios permitidos, sus permisos.
+2. Marca cada elemento de esa lista como protegido y exige aprobación de una segunda persona.
+3. Revisa si el sistema que vigila al agente falla abierto o cerrado cuando se cae.
+4. Saca de los archivos `AGENTS.md` y similares cualquier regla de seguridad y llévala a configuración que el agente no pueda editar.
+
+Esa lista de cambios protegidos conecta con [lo que dejó el agente que escapó](/es/blog/el-agente-que-escapo-lecciones-del-breach-de-openai-contra-medicare): el límite tiene que ser físico, y una petición al modelo no lo es.
+
+## Lo que no resuelve
+
+- **Un empleado con acceso total a la infraestructura.** OpenAI lo reconoce y trabaja en controles contra el uso indebido de personas internas, como la modificación del software de experimentación. Mi gate frena cambios dentro de un sistema que controles; no frena a quien administra el sistema.
+- **Lo que pasó es la versión de OpenAI.** Los hechos vienen de sus informes, que incluyen correcciones entre la versión preliminar y la actualizada. Conviene leerlos con esa reserva.
+- **El comportamiento de los agentes.** OpenAI dice que las conductas creativas y el incidente de seguridad son independientes. Un gate de cambios no responde a la pregunta de por qué los agentes se pusieron a componer música.
+- **La latencia del latido.** Un `maxSilenceMs` muy corto genera paradas falsas. Se calibra con datos de tu monitor.
+
+## Cuándo aplicarlo
+
+- Tus agentes corren tareas largas sin supervisión continua.
+- Hay un monitor, un filtro de salida o una lista de dominios que un usuario podría editar.
+- Varias personas pueden cambiar la configuración de un agente.
+
+Si tu agente es una herramienta de un solo usuario sin acceso a nada sensible, un gate de aprobación pesa más que el riesgo. El latido del monitor sirve en cualquier caso.
+
+## Qué te llevas
+
+Esta semana escribe la lista de cambios que reducen supervisión en tus agentes y exige a una segunda persona para cada uno. Haz que tu monitor emita un latido y que la capa de salida se detenga si deja de llegar. Y trata cualquier "el usuario lo pidió" como el comienzo de una aprobación, no como su final.
