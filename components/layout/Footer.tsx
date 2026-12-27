@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Rss } from "lucide-react";
 import { BlueskyIcon, GitHubIcon, LinkedInIcon, XIcon } from "@/components/icons/BrandIcons";
+import { trackAttrs } from "@/lib/analytics-events";
 import { siteConfig } from "@/lib/utils";
 import { getDictionary, Locale } from "@/lib/dictionary";
 import { NewsletterForm } from "@/components/shared/NewsletterForm";
@@ -99,6 +100,7 @@ export function Footer({ lang }: FooterProps) {
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 aria-label={label}
+                                {...(label === "LinkedIn" ? trackAttrs("linkedin_click", "footer") : {})}
                                 className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--text-muted)] transition-all duration-200 hover:border-[var(--border-brand)] hover:text-[var(--brand-light)] hover:shadow-[var(--shadow-brand-sm)]"
                             >
                                 <Icon className="h-4 w-4" />

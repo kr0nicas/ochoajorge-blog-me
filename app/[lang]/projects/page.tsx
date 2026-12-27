@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { trackAttrs } from "@/lib/analytics-events";
 import { BUILDS } from "@/lib/builds";
 import { localizedAlternates } from "@/lib/utils";
 
@@ -153,6 +154,7 @@ export default async function ProjectsPage({ params }: { params: Promise<{ lang:
                 <p className="mx-auto mt-4 max-w-xl text-[var(--text-secondary)]">{t.ctaBody}</p>
                 <Link
                     href={`/${locale}/about#contacto`}
+                    {...trackAttrs("contact_click", "projects")}
                     className="mt-8 inline-flex items-center gap-2 rounded-xl bg-[var(--brand)] px-6 py-3 text-sm font-semibold text-[var(--text-on-brand)] transition-colors hover:bg-[var(--brand-dark)]"
                 >
                     {t.ctaButton}
