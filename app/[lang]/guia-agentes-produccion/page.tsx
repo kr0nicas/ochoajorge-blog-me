@@ -5,6 +5,7 @@ import { ArrowRight, Download } from "lucide-react";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { NewsletterForm } from "@/components/shared/NewsletterForm";
 import { PrintButton } from "@/components/shared/PrintButton";
+import { trackAttrs } from "@/lib/analytics-events";
 import { GUIDE } from "@/lib/flagship-guide";
 import { getPostBySlug } from "@/lib/posts";
 import { siteConfig } from "@/lib/utils";
@@ -75,6 +76,7 @@ export default async function FlagshipGuidePage({ params }: { params: Promise<{ 
                     <a
                         href={`/es/${GUIDE.slug}/checklist.md`}
                         download
+                        {...trackAttrs("guide_download", "checklist_md")}
                         className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand)] px-5 py-2.5 text-sm font-semibold text-[var(--text-on-brand)] transition-colors hover:bg-[var(--brand-dark)]"
                     >
                         <Download className="h-4 w-4" />
@@ -142,7 +144,7 @@ export default async function FlagshipGuidePage({ params }: { params: Promise<{ 
                     opcional, la guía completa ya está arriba.
                 </p>
                 <div className="mt-6">
-                    <NewsletterForm lang="es" variant="compact" />
+                    <NewsletterForm lang="es" variant="compact" idSuffix="guide" />
                 </div>
             </section>
 
@@ -152,7 +154,7 @@ export default async function FlagshipGuidePage({ params }: { params: Promise<{ 
                     Jorge Ochoa
                 </Link>
                 , arquitecto de software. ¿Tu equipo está llevando agentes a producción?{" "}
-                <Link href="/es/about#contacto" className="text-[var(--brand-light)] hover:underline">
+                <Link href="/es/about#contacto" className="text-[var(--brand-light)] hover:underline" {...trackAttrs("contact_click", "guide")}>
                     Hablemos
                 </Link>
                 .

@@ -108,6 +108,7 @@ series:
 | Search (BM25 + embeddings) and related posts | `lib/search.ts`, `lib/semantic-search.ts` (`GEMINI_API_KEY` enables embeddings) |
 | LLM views (llms.txt, /slug.md) | `lib/llms.ts`, `lib/post-markdown.ts` |
 | schema.org graph (JSON-LD) | `lib/structured-data.ts` |
+| Click and signup events (Vercel Analytics) | `lib/analytics-events.ts` (names), `components/analytics/ClickTracking.tsx` |
 | Social copy (LinkedIn, X) | `content/social/{lang}/` |
 | Weekly radar run (news → 3 posts → PR) | `.agent/workflows/radar_semanal.md`, `docs/editorial/`, `docs/radar/` |
 
