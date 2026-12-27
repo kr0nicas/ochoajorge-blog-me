@@ -48,7 +48,7 @@ export default async function ProjectsPage({ params }: { params: Promise<{ lang:
 
             {/* ── Cases ────────────────────────────────────────── */}
             <section aria-labelledby="cases-title" className="mt-20">
-                <h2 id="cases-title" className="font-display text-3xl font-bold text-[var(--text-primary)]">
+                <h2 id="cases-title" className="scroll-mt-24 font-display text-3xl font-bold text-[var(--text-primary)]">
                     {t.casesTitle}
                 </h2>
                 <div className="mt-8 space-y-8">
