@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, BookOpen } from "lucide-react";
 import { BlueskyIcon, GitHubIcon, LinkedInIcon, XIcon } from "@/components/icons/BrandIcons";
 import type { Locale } from "@/lib/dictionary";
+import { trackAttrs } from "@/lib/analytics-events";
 import { GUIDE } from "@/lib/flagship-guide";
 import { siteConfig } from "@/lib/utils";
 
@@ -72,6 +73,7 @@ export function Hero({ dict, lang }: HeroProps) {
                         <Link
                             href={`/${lang}/about#contacto`}
                             id="homepage-contact"
+                            {...trackAttrs("contact_click", "home")}
                             className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand)] px-6 py-3 text-sm font-semibold text-[var(--text-on-brand)] transition-colors hover:bg-[var(--brand-dark)]"
                         >
                             {dict.contactCta}
@@ -82,6 +84,7 @@ export function Hero({ dict, lang }: HeroProps) {
                             href={`/es/${GUIDE.slug}`}
                             hrefLang="es"
                             id="homepage-guide"
+                            {...trackAttrs("guide_open", "home")}
                             className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-strong)] px-6 py-3 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--brand)]"
                         >
                             <BookOpen className="h-4 w-4" />
@@ -102,6 +105,7 @@ export function Hero({ dict, lang }: HeroProps) {
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className={SOCIAL_LINK_CLASSES}
+                                {...(label === "LinkedIn" ? trackAttrs("linkedin_click", "home") : {})}
                             >
                                 <Icon className="h-4 w-4" />
                                 {label}

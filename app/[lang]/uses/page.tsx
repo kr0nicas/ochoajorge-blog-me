@@ -3,6 +3,7 @@ import {
     Code2, Globe, Layers, Wrench,
     MonitorSmartphone, Cloud, Brain
 } from "lucide-react";
+import { trackAttrs } from "@/lib/analytics-events";
 import { localizedAlternates, siteConfig } from "@/lib/utils";
 
 export async function generateMetadata({
@@ -431,6 +432,7 @@ export default async function UsesPage({
                         : "Curious about something not listed here? Reach me on "}
                     <a
                         href={siteConfig.author.linkedin}
+                        {...trackAttrs("linkedin_click", "uses")}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="font-medium text-[var(--brand-light)] hover:underline"

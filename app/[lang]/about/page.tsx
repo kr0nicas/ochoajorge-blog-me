@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { GitHubIcon, LinkedInIcon, XIcon } from "@/components/icons/BrandIcons";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { trackAttrs } from "@/lib/analytics-events";
 import { getPostBySlug } from "@/lib/posts";
 import { PILLARS } from "@/lib/pillars";
 import { localizedAlternates, siteConfig, slugify } from "@/lib/utils";
@@ -344,6 +345,7 @@ export default async function AboutPage({ params }: { params: Promise<{ lang: st
                 <div className="mt-6 flex flex-wrap gap-3">
                     <a
                         href={`mailto:${CONTACT_EMAIL}`}
+                        {...trackAttrs("email_click", "about_contact")}
                         className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand)] px-5 py-2.5 text-sm font-semibold text-[var(--text-on-brand)] transition-colors hover:bg-[var(--brand-dark)]"
                     >
                         <Mail className="h-4 w-4" />
@@ -351,6 +353,7 @@ export default async function AboutPage({ params }: { params: Promise<{ lang: st
                     </a>
                     <a
                         href={siteConfig.author.linkedin}
+                        {...trackAttrs("linkedin_click", "about_contact")}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-5 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--brand)]"
@@ -386,6 +389,7 @@ export default async function AboutPage({ params }: { params: Promise<{ lang: st
                         <p className="mt-2 text-[var(--text-secondary)]">{t.startIntro}</p>
                         <Link
                             href="/es/guia-agentes-produccion"
+                            {...trackAttrs("guide_open", "about")}
                             className="mt-6 block rounded-2xl border border-[var(--brand)] bg-[var(--bg-elevated)] p-5 transition-shadow hover:shadow-[var(--shadow-brand-sm)]"
                         >
                             <span className="font-bold text-[var(--text-primary)]">{t.guideTitle}</span>
@@ -514,12 +518,12 @@ export default async function AboutPage({ params }: { params: Promise<{ lang: st
                         <div className="card p-6">
                             <h3 className="mb-4 font-display font-bold text-[var(--text-primary)]">{t.connectTitle}</h3>
                             <div className="space-y-3">
-                                <a href={`mailto:${CONTACT_EMAIL}`} className={linkCard}>
+                                <a href={`mailto:${CONTACT_EMAIL}`} className={linkCard} {...trackAttrs("email_click", "about_sidebar")}>
                                     <Mail className="h-4 w-4" />
                                     {CONTACT_EMAIL}
                                     <ArrowRight className="ml-auto h-4 w-4 opacity-40" />
                                 </a>
-                                <a href={siteConfig.author.linkedin} target="_blank" rel="noopener noreferrer" className={linkCard}>
+                                <a href={siteConfig.author.linkedin} target="_blank" rel="noopener noreferrer" className={linkCard} {...trackAttrs("linkedin_click", "about_sidebar")}>
                                     <LinkedInIcon className="h-4 w-4" />
                                     LinkedIn
                                     <ArrowRight className="ml-auto h-4 w-4 opacity-40" />

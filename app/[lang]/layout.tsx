@@ -8,6 +8,7 @@ import { Footer } from "@/components/layout/Footer";
 import { siteConfig } from "@/lib/utils";
 import { siteGraph } from "@/lib/structured-data";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { ClickTracking } from "@/components/analytics/ClickTracking";
 import { Space_Grotesk, Archivo, JetBrains_Mono } from "next/font/google";
 import "../globals.css";
 
@@ -132,6 +133,7 @@ export default async function RootLayout({
             <Footer lang={lang} />
           </div>
           <Analytics />
+          <ClickTracking />
           <SpeedInsights />
           <Toaster
             position="bottom-right"

@@ -2,8 +2,10 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
+import { track } from "@vercel/analytics";
 import { Mail, ArrowRight, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { getNewsletterFormToken, subscribeToNewsletter } from "@/lib/actions/newsletter";
+import type { AnalyticsEvent } from "@/lib/analytics-events";
 
 /* ── Submit button (reads formStatus internally) ──────────────── */
 function SubmitButton({ lang }: { lang: string }) {
@@ -75,10 +77,14 @@ export function NewsletterForm({ lang = "es", variant = "full", idSuffix = "foot
     const [state, action] = useActionState(subscribeToNewsletter, null);
     const formToken = useFormToken(state);
 
-    // Reset form on successful submission
+    const location = variant === "full" ? "home" : idSuffix;
+
+    // Reset form on successful submission. The event carries no email.
     useEffect(() => {
-        if (state?.success) formRef.current?.reset();
-    }, [state]);
+        if (!state?.success) return;
+        formRef.current?.reset();
+        track("newsletter_submit" satisfies AnalyticsEvent, { location });
+    }, [state, location]);
 
     const inputClasses =
         "h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-all duration-200 focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20";
