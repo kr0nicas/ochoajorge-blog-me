@@ -1,0 +1,408 @@
+---
+title: "Servidor MCP en Python con FastAPI: guía paso a paso"
+description: "Agrega un servidor MCP a tu API de FastAPI con el SDK 2 de Python: herramientas tipadas, errores que el modelo entiende, pruebas y conexión a Claude Code."
+keyPoints:
+  - "Un servidor MCP cabe dentro de tu app de FastAPI: comparte la lógica de negocio y agrega un endpoint en /mcp."
+  - "En el SDK 2 de Python, FastMCP se llama MCPServer. El lifespan de FastAPI debe abrir el session manager o todo responde 500."
+  - "Usa ToolError para los fallos esperados: el modelo lee tu mensaje y corrige. Cualquier otra excepción le llega como un error genérico."
+date: "2026-12-31"
+tags: ["mcp", "python", "fastapi", "agentes-ia", "arquitectura"]
+pillar: "agentes-en-produccion"
+lang: "es"
+draft: false
+featured: false
+coverImage: "/og-images/servidor-mcp-en-python-con-fastapi-guia-paso-a-paso.jpg"
+coverImageAlt: "Composición geométrica sobre fondo carbón: bloques azules a la izquierda, bloques grises a la derecha y un círculo naranja entre ambos."
+resources:
+  - label: "MCP Python SDK: agregar a una app existente"
+    url: "https://py.sdk.modelcontextprotocol.io/v2/run/asgi/"
+  - label: "MCP Python SDK: manejo de errores"
+    url: "https://py.sdk.modelcontextprotocol.io/v2/servers/handling-errors/"
+  - label: "MCP Python SDK: despliegue"
+    url: "https://py.sdk.modelcontextprotocol.io/v2/run/deploy/"
+  - label: "Guía de migración de v1 a v2"
+    url: "https://py.sdk.modelcontextprotocol.io/v2/migration/"
+---
+
+Si copias un tutorial de MCP en Python de hace un año, falla en la primera línea. El import de `FastMCP` lanza `ModuleNotFoundError` con el SDK 2, porque la clase ahora se llama `MCPServer`. El cambio trae también otra forma de montar el servidor y de probarlo.
+
+Esta guía parte de un caso común: tienes una API en FastAPI y quieres que un agente use sus funciones. Al final tendrás REST y MCP en el mismo proceso, con una sola lógica de negocio, seis pruebas y Claude Code conectado.
+
+Todo el código se ejecutó con Python 3.13, `mcp` 2.4.1, `fastapi` 0.169.1 y `pytest` 9.2.0.
+
+## Qué vas a construir
+
+Un inventario pequeño con dos operaciones: buscar productos y reservar existencias. Son cuatro archivos:
+
+```text title="estructura"
+inventory.py        # business rules, no framework
+mcp_server.py       # MCP tools
+main.py             # FastAPI app: REST + /mcp
+tests/test_mcp.py
+```
+
+La dependencia va en una sola dirección. `mcp_server.py` y `main.py` conocen el inventario, y el inventario desconoce a ambos. Es la idea central de la [arquitectura hexagonal con FastAPI](/es/blog/hexagonal-architecture-python-fastapi): MCP entra como un adaptador más.
+
+Instala lo necesario:
+
+```bash title="terminal"
+python3 -m venv .venv && source .venv/bin/activate
+pip install "mcp==2.4.1" "fastapi==0.169.1" uvicorn httpx pytest
+```
+
+## Paso 1: deja la lógica fuera del framework
+
+```python title="inventory.py"
+from dataclasses import dataclass, field
+
+
+class ProductNotFound(Exception):
+    pass
+
+
+class NotEnoughStock(Exception):
+    def __init__(self, sku: str, available: int) -> None:
+        super().__init__(f"{sku} has {available} units available")
+        self.sku = sku
+        self.available = available
+
+
+@dataclass
+class Product:
+    sku: str
+    name: str
+    stock: int
+
+
+@dataclass
+class Inventory:
+    products: dict[str, Product] = field(default_factory=dict)
+
+    def search(self, text: str, limit: int) -> list[Product]:
+        needle = text.casefold()
+        hits = [p for p in self.products.values() if needle in p.name.casefold()]
+        return hits[:limit]
+
+    def reserve(self, sku: str, quantity: int) -> Product:
+        product = self.products.get(sku)
+        if product is None:
+            raise ProductNotFound(sku)
+        if product.stock < quantity:
+            raise NotEnoughStock(sku, product.stock)
+        product.stock -= quantity
+        return product
+
+
+def demo_inventory() -> Inventory:
+    rows = [
+        Product("KB-01", "Teclado mecánico", 12),
+        Product("KB-02", "Teclado compacto", 3),
+        Product("MS-01", "Mouse vertical", 7),
+    ]
+    return Inventory({p.sku: p for p in rows})
+```
+
+Los errores son excepciones del dominio. `NotEnoughStock` lleva la cantidad disponible, porque cada adaptador la va a explicar a su manera: HTTP con un código 409 y MCP con una frase para el modelo.
+
+El inventario vive en memoria para que el ejemplo corra sin base de datos. En un sistema real, `reserve` va en una transacción, o dos llamadas simultáneas pueden vender la misma unidad. El [patrón Repository en FastAPI](/es/blog/patron-repository-en-python-con-fastapi-guia-completa) muestra dónde poner esa pieza.
+
+## Paso 2: define las herramientas MCP
+
+```python title="mcp_server.py"
+from typing import Annotated
+
+from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
+from pydantic import BaseModel, Field
+
+from inventory import Inventory, NotEnoughStock, ProductNotFound
+
+
+class ProductOut(BaseModel):
+    sku: str
+    name: str
+    stock: int
+
+
+def build_mcp(inventory: Inventory) -> MCPServer:
+    mcp = MCPServer(
+        "inventory",
+        instructions="Busca el SKU con search_products antes de reservar.",
+    )
+
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True))
+    def search_products(
+        text: Annotated[str, Field(min_length=2, description="Parte del nombre")],
+        limit: Annotated[int, Field(ge=1, le=20)] = 5,
+    ) -> list[ProductOut]:
+        """Busca productos por nombre y devuelve SKU y existencias."""
+        return [ProductOut(**vars(p)) for p in inventory.search(text, limit)]
+
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=False, idempotent_hint=False))
+    def reserve_stock(
+        sku: Annotated[str, Field(description="SKU exacto, por ejemplo KB-01")],
+        quantity: Annotated[int, Field(ge=1, le=50)],
+    ) -> ProductOut:
+        """Reserva unidades de un producto. Descuenta existencias en cada llamada."""
+        try:
+            return ProductOut(**vars(inventory.reserve(sku, quantity)))
+        except ProductNotFound:
+            raise ToolError(f"No existe el SKU {sku}. Usa search_products para encontrarlo.")
+        except NotEnoughStock as exc:
+            raise ToolError(f"Existencias de {sku}: {exc.available}. Pide una cantidad menor.")
+
+    return mcp
+```
+
+Hay cuatro decisiones aquí.
+
+**Los tipos son el contrato.** El SDK convierte las anotaciones en JSON Schema. `Field(ge=1, le=50)` llega al cliente como `minimum` y `maximum`, y el servidor rechaza un valor fuera de rango antes de ejecutar tu función. El artículo sobre [MCP como contrato entre agentes](/es/blog/mcp-como-contrato-entre-agentes) explica por qué ese schema importa tanto.
+
+**El docstring es la descripción que lee el modelo.** "Descuenta existencias en cada llamada" le avisa que repetir la llamada tiene efecto. Escribe el docstring para quien decide si usar la herramienta.
+
+**Las anotaciones declaran el riesgo.** `read_only_hint` permite que un cliente trate distinto una búsqueda y una reserva. Son pistas: el control real va en tu código.
+
+**La función recibe el inventario.** `build_mcp(inventory)` evita un global y deja que cada prueba use datos nuevos.
+
+### Errores que el modelo puede corregir
+
+El SDK separa los fallos en dos grupos:
+
+| Qué lanzas | Qué ve el modelo |
+|---|---|
+| `ToolError("mensaje")` | Tu mensaje, precedido por el nombre de la herramienta |
+| Argumento inválido | Qué campo falló y qué regla rompió |
+| Cualquier otra excepción | Solo `Error executing tool reserve_stock` |
+
+El tercer caso protege tus datos: el detalle queda en el log del servidor. También deja al modelo a ciegas. Por eso los errores esperados se traducen a `ToolError` con una salida clara: "Usa search_products para encontrarlo" le dice al agente cuál es el siguiente paso.
+
+## Paso 3: monta MCP dentro de FastAPI
+
+```python title="main.py"
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+
+from inventory import Inventory, NotEnoughStock, ProductNotFound, demo_inventory
+from mcp_server import ProductOut, build_mcp
+
+
+class ReserveIn(BaseModel):
+    quantity: int = Field(ge=1, le=50)
+
+
+def create_app(inventory: Inventory) -> FastAPI:
+    mcp = build_mcp(inventory)
+    mcp_app = mcp.streamable_http_app(streamable_http_path="/")
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        async with mcp.session_manager.run():
+            yield
+
+    app = FastAPI(title="Inventory", lifespan=lifespan)
+
+    @app.get("/products")
+    def search(text: str, limit: int = 5) -> list[ProductOut]:
+        return [ProductOut(**vars(p)) for p in inventory.search(text, limit)]
+
+    @app.post("/products/{sku}/reservations")
+    def reserve(sku: str, body: ReserveIn) -> ProductOut:
+        try:
+            return ProductOut(**vars(inventory.reserve(sku, body.quantity)))
+        except ProductNotFound:
+            raise HTTPException(404, "Unknown SKU")
+        except NotEnoughStock as exc:
+            raise HTTPException(409, f"Only {exc.available} left")
+
+    app.mount("/mcp", mcp_app)
+    return app
+
+
+app = create_app(demo_inventory())
+```
+
+Dos detalles causan la mayoría de los tropiezos.
+
+**El lifespan es obligatorio.** Starlette no ejecuta el lifespan de una app montada, así que la app principal debe abrir `mcp.session_manager.run()`. Al quitar esa línea, el servidor arranca sin quejarse y la primera petición a `/mcp/` responde 500 con este error:
+
+```text title="error"
+RuntimeError: Task group is not initialized. Make sure to use run().
+```
+
+**La ruta se suma.** El SDK sirve en `/mcp` por defecto. Si además montas en `/mcp`, el endpoint termina en `/mcp/mcp`. Con `streamable_http_path="/"`, el prefijo del montaje define la dirección completa: `/mcp/`.
+
+Arranca el servidor:
+
+```bash title="terminal"
+uvicorn main:app --port 8000
+```
+
+## Paso 4: llámalo con un cliente real
+
+El mismo paquete incluye un cliente. Este script lista las herramientas, reserva dos unidades, provoca un error y consulta REST:
+
+```python title="try_client.py"
+import asyncio
+
+import httpx
+from mcp import Client
+
+
+async def main() -> None:
+    async with Client("http://127.0.0.1:8000/mcp/") as client:
+        tools = await client.list_tools()
+        print([t.name for t in tools.tools])
+
+        found = await client.call_tool("search_products", {"text": "compacto"})
+        print(found.structured_content)
+
+        await client.call_tool("reserve_stock", {"sku": "KB-02", "quantity": 2})
+        failed = await client.call_tool("reserve_stock", {"sku": "KB-02", "quantity": 2})
+        print(failed.is_error, failed.content[0].text)
+
+    rest = httpx.get("http://127.0.0.1:8000/products", params={"text": "compacto"})
+    print(rest.json())
+
+
+asyncio.run(main())
+```
+
+La salida de la corrida:
+
+```text title="salida"
+['search_products', 'reserve_stock']
+{'result': [{'sku': 'KB-02', 'name': 'Teclado compacto', 'stock': 3}]}
+True Error executing tool reserve_stock: Existencias de KB-02: 1. Pide una cantidad menor.
+[{'sku': 'KB-02', 'name': 'Teclado compacto', 'stock': 1}]
+```
+
+La última línea viene de `GET /products`. La reserva hecha por MCP aparece en REST porque ambos usan el mismo objeto.
+
+Observa también que `call_tool` devuelve el fallo en `is_error` en lugar de lanzar una excepción. Si escribes tu propio cliente, revisa ese campo siempre.
+
+## Paso 5: prueba sin abrir puertos
+
+`Client` acepta el servidor como argumento y se conecta en memoria. Las pruebas corren sin red ni subprocesos:
+
+```python title="tests/test_mcp.py"
+import pytest
+from fastapi.testclient import TestClient
+from mcp import Client
+
+from inventory import demo_inventory
+from main import create_app
+from mcp_server import build_mcp
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+@pytest.mark.anyio
+async def test_search_returns_structured_products() -> None:
+    async with Client(build_mcp(demo_inventory())) as client:
+        result = await client.call_tool("search_products", {"text": "teclado"})
+    skus = [p["sku"] for p in result.structured_content["result"]]
+    assert skus == ["KB-01", "KB-02"]
+
+
+@pytest.mark.anyio
+async def test_reserve_updates_the_shared_inventory() -> None:
+    inventory = demo_inventory()
+    async with Client(build_mcp(inventory)) as client:
+        await client.call_tool("reserve_stock", {"sku": "KB-01", "quantity": 2})
+    assert inventory.products["KB-01"].stock == 10
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("args", "hint"),
+    [
+        ({"sku": "NOPE", "quantity": 1}, "search_products"),
+        ({"sku": "KB-02", "quantity": 9}, "Existencias de KB-02: 3"),
+        ({"sku": "KB-02", "quantity": 0}, "quantity"),
+    ],
+)
+async def test_errors_tell_the_model_what_to_do(args: dict, hint: str) -> None:
+    inventory = demo_inventory()
+    async with Client(build_mcp(inventory)) as client:
+        result = await client.call_tool("reserve_stock", args)
+    assert result.is_error
+    assert hint in result.content[0].text
+    assert inventory.products["KB-02"].stock == 3
+
+
+def test_unknown_host_is_rejected() -> None:
+    app = create_app(demo_inventory())
+    with TestClient(app, base_url="http://evil.example") as http:
+        assert http.post("/mcp/", json={}).status_code == 421
+        assert http.get("/products", params={"text": "mouse"}).status_code == 200
+```
+
+```bash title="terminal"
+python -m pytest -q
+# 6 passed
+```
+
+Las pruebas cubren tres riesgos distintos:
+
+- **El efecto.** Una reserva cambia el inventario compartido.
+- **El mensaje.** Cada error contiene la pista que el modelo necesita. Un cambio de redacción que la elimine rompe la prueba.
+- **El borde HTTP.** Un `Host` desconocido recibe 421 en `/mcp/`, mientras REST sigue respondiendo.
+
+Usa `python -m pytest` para que Python encuentre los módulos de la carpeta actual.
+
+## Paso 6: conéctalo a Claude Code
+
+Con el servidor corriendo:
+
+```bash title="terminal"
+claude mcp add --transport http inventory http://127.0.0.1:8000/mcp/
+claude mcp list
+# inventory: http://127.0.0.1:8000/mcp/ (HTTP) - √ Connected
+```
+
+Pide algo como "reserva dos teclados compactos". El agente debería buscar el SKU antes de reservar, porque las instrucciones del servidor y el error de SKU inexistente lo guían hacia ese orden.
+
+## Antes de sacarlo de tu máquina
+
+El servidor de esta guía carece de autenticación. Cualquiera que alcance el puerto puede reservar. Mantenlo en `127.0.0.1` hasta resolver estos puntos:
+
+1. **Autenticación.** Las dependencias globales de FastAPI no se ejecutan en una app montada: `FastAPI(dependencies=[...])` deja `/mcp` abierto. El SDK tiene su propia configuración de autorización con tokens.
+2. **Hosts permitidos.** Fuera de localhost, el SDK responde 421 hasta que declares tu dominio en `TransportSecuritySettings(allowed_hosts=[...])` y lo pases como `transport_security`. Es una defensa contra DNS rebinding, así que declara el dominio exacto.
+3. **Varios workers.** Los clientes con el protocolo 2026-07-28 funcionan sin sesión y cualquier worker los atiende. Los anteriores guardan la sesión en la memoria de un proceso: usa sesiones persistentes en el balanceador o `stateless_http=True`.
+4. **Reintentos.** Un agente repite llamadas cuando hay un timeout. Para `reserve_stock`, agrega una llave de idempotencia antes de producción.
+
+Los controles de permisos y gasto están en [tres controles para agentes con servidores MCP](/es/blog/agentes-atacando-servidores-mcp-tres-controles-para-tus-agentes). Los timeouts y el circuit breaker, en [MCP en producción](/es/blog/mcp-en-produccion-patrones-de-integracion-real).
+
+## Si vienes del SDK 1
+
+| SDK 1 | SDK 2 |
+|---|---|
+| `from mcp.server.fastmcp import FastMCP` | `from mcp.server import MCPServer` |
+| Opciones HTTP en el constructor | Opciones en `streamable_http_app(...)` |
+| `result.isError` | `result.is_error` |
+| `result.structuredContent` | `result.structured_content` |
+
+Si necesitas tiempo, fija `mcp<2` en tus dependencias y migra con la guía oficial. El servidor nuevo sigue atendiendo a clientes con versiones anteriores del protocolo: esta guía también se probó con el cliente en modo `legacy`.
+
+## Lo que no resuelve
+
+- **Diseño de herramientas.** Exponer cada endpoint REST como herramienta satura al modelo. Empieza con las dos o tres operaciones que completan una tarea.
+- **Selección correcta.** Las pruebas verifican tu servidor. Saber si el modelo elige bien la herramienta exige evals con tareas reales.
+- **Cargas largas.** Un proceso de varios minutos necesita una cola y una herramienta para consultar su estado.
+
+## Cuándo aplicarlo
+
+Montar MCP en tu API conviene cuando el agente necesita las mismas reglas que ya usa REST, y el mismo equipo mantiene ambas cosas. Un servidor separado conviene cuando las herramientas cruzan varios servicios, escalan distinto o requieren otros permisos.
+
+## Qué te llevas
+
+Separa la lógica, define herramientas con tipos estrictos, traduce los errores esperados a `ToolError` y abre el session manager en el lifespan. Con esas cuatro piezas, agregar MCP a una API existente cabe en un archivo nuevo y unas pocas líneas en `main.py`.
+
+El siguiente paso es la autenticación. Hazlo antes de publicar el puerto.
